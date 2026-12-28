@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>ZXSpec.DCWin</RootNamespace>
+    <AssemblyName>ZXSpec-DC-win</AssemblyName>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared.Wpf\*.cs" LinkBase="Shared" />
+    <Page Include="..\Shared.Wpf\*.xaml" LinkBase="Shared" />
+    <Resource Include="app.ico" />
+  </ItemGroup>
+  <ItemGroup><ProjectReference Include="..\ZXSpec-Core\ZXSpec-Core.csproj" /></ItemGroup>
+</Project>
