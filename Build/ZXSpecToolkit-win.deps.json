@@ -1,0 +1,37 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v8.0/win-x64",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v8.0": {},
+    ".NETCoreApp,Version=v8.0/win-x64": {
+      "ZXSpecToolkit-win/0.9.0": {
+        "dependencies": {
+          "ZXSpec-Core": "0.9.0"
+        },
+        "runtime": {
+          "ZXSpecToolkit-win.dll": {}
+        }
+      },
+      "ZXSpec-Core/0.9.0": {
+        "runtime": {
+          "ZXSpec-Core.dll": {}
+        }
+      }
+    }
+  },
+  "libraries": {
+    "ZXSpecToolkit-win/0.9.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "ZXSpec-Core/0.9.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}
