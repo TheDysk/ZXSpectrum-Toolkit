@@ -1,7 +1,0 @@
-' Three-channel music on the AY chip. 128K models only.
-#MODEL 128k
-10 BORDER 1: PAPER 1: INK 7: CLS
-20 PRINT AT 10,9;"PLAY ON 128K"
-30 PLAY "T140O5N5cegC$bgec","O4N7ceg9c","O3V11N9c5gc"
-40 PRINT AT 12,13;"DONE"
-50 PAUSE 0
