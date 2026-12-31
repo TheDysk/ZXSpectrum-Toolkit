@@ -4,13 +4,13 @@ Three Windows tools for **Sinclair ZX Spectrum** programs, tapes, disks and snap
 
 | Tool | What it does |
 |---|---|
-| **Compiler** | An editor that compiles Sinclair BASIC into fast **Z80 machine code** and saves a tape, disk or snapshot that starts by itself. Includes sprite, tile and map designers, a memory view and a built-in preview. |
-| **Decompiler** | Opens a snapshot, tape, disk or ROM and turns it back into Z80 source and BASIC. Follow links through the code, mark regions, name routines, find graphics and look inside the 128K memory banks. |
-| **Media Toolkit** | Works on the files themselves: copies between tapes and disks, converts pictures to Spectrum screens, edits snapshots, applies POKEs, plays tapes to a real Spectrum and converts whole folders. |
+| **Compiler** | An editor that compiles Sinclair BASIC into fast **Z80 machine code** and saves a tape, disk or snapshot that starts by itself. It can also save the listing as ordinary BASIC. Includes sprite, tile and map designers, a memory view and a built-in preview. |
+| **Decompiler** | Opens a snapshot, tape, disk or ROM and turns it back into Z80 source and BASIC, with each instruction explained in words if you like. Follow links through the code, mark regions, name routines, find graphics and look inside the 128K memory banks. |
+| **Media Toolkit** | Works on the files themselves: copies between tapes and disks, looks inside programs and changes them, converts pictures to Spectrum screens, edits snapshots, applies POKEs, plays tapes to a real Spectrum and converts whole folders. |
 
 The compiler and the decompiler also come as [command-line](#compiler-command-line-zxspec-c) [programs](#decompiler-command-line-zxspec-dc) for scripts and batch files. They do the same work with the same results.
 
-This is version 0.9.1, a pre-release. More changes and testing are planned before 1.0. See [Version history and known issues](#version-history-and-known-issues).
+This is version 0.9.2, a pre-release. More changes and testing are planned before 1.0. See [Version history and known issues](#version-history-and-known-issues).
 
 ## Download and run
 
@@ -36,13 +36,14 @@ No Spectrum ROM is included. Compiling, decompiling and converting all work with
 
 - the compiler's **Preview**;
 - opening tapes that have their own loader, by really loading them;
-- replaying `.rzx` recordings.
+- replaying `.rzx` recordings;
+- finding code in a program by running it.
 
 Choose the folder with your ROM files in the **ROM Manager**: **Tools → ROM Manager** in the compiler and the decompiler, or the **ROM Manager** tab in the Media Toolkit. ROMs are recognised by their SHA-256 and shown as "SHA-256 verified". Another ROM of the right size can be chosen for a model by hand.
 
 ### Emulator set-up
 
-**Run in emulator** (F6) in the compiler starts your own emulator with the program. Choose the emulator's `.exe` once in the ROM Manager. In its arguments, `{file}` stands for the file to open and `{model}` for the Spectrum model. The default is `"{file}"`.
+**Run in emulator** (F6) in the compiler starts your own emulator with the program. **Run** in the Media Toolkit does the same for a tape, disk or snapshot. Choose the emulator's `.exe` once in the ROM Manager. In its arguments, `{file}` stands for the file to open and `{model}` for the Spectrum model. The default is `"{file}"`.
 
 All five programs share these settings. They are saved in `%APPDATA%\ZXSpecSuite\settings.json`. The environment variable `ZXSPEC_HOME` can point at another folder.
 
@@ -54,6 +55,8 @@ All five programs share these settings. They are saved in `%APPDATA%\ZXSpecSuite
 - Compiles 48K, 128K and +3 BASIC for the 16K, 48K, 128K, +2, +2A, +2B and +3.
 - Saves `.tap`, `.tzx`, `.dsk`, `.trd`, `.scl`, `.mdr`, `.sna`, `.z80`, `.szx`, `.wav`, `.rom` and `.bin` files.
 - The output starts itself, with a loading screen if you want one.
+- [BASIC only](#basic-only): saves the listing as ordinary Spectrum BASIC instead of compiling it.
+- Renumbers lines, and turns labels into line numbers.
 - Whole-number arithmetic where it is safe, and the Spectrum's own 5-byte numbers everywhere else (see [Numbers](#numbers)).
 - [Labels](#labels-instead-of-line-numbers) instead of line numbers, and [Z80 assembly](#assembly) inside the listing.
 - [Sprites, tiles and maps](#sprites-tiles-and-maps), drawn in the program or loaded from pictures.
@@ -64,7 +67,9 @@ All five programs share these settings. They are saved in `%APPDATA%\ZXSpecSuite
 
 1. Open a listing (`.bas` or `.txt`) with **Ctrl+O**, drag one onto the window, or type one in.
 2. Choose the Spectrum model and the output format on the toolbar.
-3. Press **F5** to build and choose where to save.
+3. Press **F5** to build. The result goes next to the listing. **Build as** (Shift+F5) asks where to put it.
+
+The status line shows the size of the program, and the **Memory** tab gives the details.
 
 You can also open a tape, disk or snapshot. The BASIC program in it is shown as a listing.
 
@@ -87,17 +92,33 @@ Mistakes are listed under **Problems**. Double-click one to go to its line.
 |---|---|
 | Ctrl+N, Ctrl+O, Ctrl+S | New, open, save |
 | F5 | Build |
+| Shift+F5 | Build as: choose the file |
 | F6 | Build and run in your emulator |
 | F7 | Preview in the built-in emulator |
+| F1 | How it works |
 
 The **Build** menu also has:
 
 - **Loading screen**: a `.scr`, `.png`, `.bmp` or `.jpg` to show while the program loads.
+- **Start by itself after loading**: turn it off to load the program without running it. Type `RUN` to start it.
 - **Debug checks**: the program stops on overflow or a full stack and reports the BASIC line.
 - **Allow BREAK to stop loops**: compiled programs otherwise ignore BREAK, which suits games that use SPACE.
 - **Keep line 0/1 REM code at its address**: for machine code that only works where it was. Normally it is moved into the compiled program and the `USR` calls are changed to match.
 
 **File → Save project** keeps the listing's settings in a `.zxproj` file, which the decompiler and the command-line programs can also open. **File → Export assembly** saves the Z80 source.
+
+The **Tools** menu has:
+
+- **Renumber lines**: gives every line a new number, and changes `GO TO`, `GO SUB`, `RESTORE`, `RUN` and `LINE` to match.
+- **Labels to line numbers**: gives a listing that a real Spectrum accepts.
+
+Ctrl+Z takes either of them back.
+
+### BASIC only
+
+Choose **BASIC only** in the box on the toolbar, or put `#BASIC_ONLY` in the listing, to save the listing as ordinary Spectrum BASIC, as if you had typed it in. You can still use labels and leave out line numbers, `LET` and the `GO TO` after `THEN`; they are filled in.
+
+Every line is checked first. Things that only a compiled program can have, such as `SPRITE`, assembly and names like `score$`, are reported with their line.
 
 ### Listing format
 
@@ -138,7 +159,7 @@ IF n<5 THEN GO TO @loop
 
 **Added by the compiler:** `SPRITE`, `MAP`, and on 128K models `FLIP`, which swaps between the two screens, and `BANK n`, which pages memory.
 
-What works differently from the Spectrum's own BASIC is listed in [KNOWN_ISSUES.md](KNOWN_ISSUES.md#compiler).
+Every keyword, and what works differently from the Spectrum's own BASIC, is in [COMMAND_COVERAGE.md](COMMAND_COVERAGE.md).
 
 ### Numbers
 
@@ -165,6 +186,7 @@ These go on their own line in the listing.
 | `#BYTE a` | 8-bit variables, 0 to 255 |
 | `#FLOAT a` | Spectrum 5-byte numbers |
 | `#BREAK` | BREAK stops loops |
+| `#BASIC_ONLY` | Save as ordinary BASIC, not compiled |
 | `#BANK 3` ... `#BANK MAIN` | Puts what follows in a 128K memory bank: 0, 1, 3, 4, 6 or 7 |
 | `#INCBIN name,"file"` | Includes a file |
 | `#SPRITE`, `#UDG`, `#MAP` | Graphics, see below |
@@ -238,7 +260,7 @@ The input can also be a `.zxproj` project, or a tape, disk or snapshot with a BA
 
 | Option | Meaning | In the Windows program |
 |---|---|---|
-| `-o`, `--output` | Output file | Asked when you build |
+| `-o`, `--output` | Output file | Build → Build as |
 | `--model` | `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus2b` or `plus3` | Model box |
 | `--format` | `tap`, `tzx`, `sna`, `z80`, `szx`, `dsk`, `trd`, `scl`, `mdr`, `wav`, `rom` or `bin`. Normally taken from the output name | Format box |
 | `--math` | `auto`, `float` or `integer` (see [Numbers](#numbers)) | Numbers box |
@@ -247,6 +269,10 @@ The input can also be a `.zxproj` project, or a tape, disk or snapshot with a BA
 | `--debug-checks` | Stop on overflow or a full stack and report line numbers | Build → Debug checks |
 | `--break` | Let BREAK stop loops | Build → Allow BREAK |
 | `--preserve-rem` | Machine code in the `REM` of line 0 or 1: `relocate` moves it, `keep-addr` leaves it where it was | Build → Keep line 0/1 REM code |
+| `--basic-only` | Save as ordinary Spectrum BASIC (see [BASIC only](#basic-only)) | Output box |
+| `--no-autorun` | Load without starting | Build → Start by itself |
+| `--renumber 10,10` | Only write the listing with new line numbers: first, step | Tools → Renumber lines |
+| `--line-numbers` | Only write the listing with labels changed to line numbers | Tools → Labels to line numbers |
 | `--emit-asm` | Also write the Z80 source | File → Export assembly |
 | `--map` | Print memory use, banks and the size of each part | Memory tab |
 | `--name` | Program name on the tape | |
@@ -269,6 +295,10 @@ The exit code is 0 for success, 1 for errors in the program and 2 for a wrong op
 - Finds instructions the program changes while it runs.
 - Lists BASIC programs, including hidden numbers that differ from the ones shown.
 - Finds graphics and saves them as pictures.
+- [Explains the code in words](#explanations), with the nearest BASIC, and writes a report on the whole program.
+- [Rebuilds the BASIC](#getting-the-basic-back) of programs made by this compiler, and proves it is right.
+- [Finds code by running the program](#marking-code-and-data) with your ROM.
+- Writes source for pasmo, sjasmplus and z88dk as well as its own assembler.
 
 ### Using the decompiler
 
@@ -279,13 +309,37 @@ Open a file with **Ctrl+O** or drag it onto the window. The parts of the window:
 | Call graph (left) | Every routine and the routines it calls. Click one to go to it |
 | Bookmarks (left) | Places you marked with **Ctrl+B** |
 | Disassembly tab | The code. Blue text is a link: click it to go there |
-| BASIC tab | The BASIC listing, if there is one |
+| BASIC tab | The BASIC listings in the file, or [rebuilt from the code](#getting-the-basic-back). You can change one and save it or make a tape from it |
+| Report tab | What the program holds, and what each routine does |
 | Graphics (right) | Memory shown as a picture. Change the width, from 1 to 32 bytes, until a shape appears. **Save PNG** keeps it |
 | Hex view (right) | The bytes and their characters, in step with the code |
 
 - **Back** and **Forward** (Alt+Left, Alt+Right) work as in a web browser.
 - **Go to or find** takes an address, `bank:address` such as `3:49152`, a label or some text.
 - **Memory** switches between main memory, banks 0 to 7 and the ROMs.
+
+### Explanations
+
+Tick **Explain in words** on the toolbar. Each instruction then says what it does, and each routine starts with a summary:
+
+```
+; LABEL_82F0: 6 instructions, called by 2 routines, returns to its caller
+; In BASIC terms: PRINT CHR$ a;
+LABEL_82F0:
+    PUSH AF        ; save AF on the stack
+    LD A,C         ; A = C
+    RST $10        ; call ROM routine PRINT_A_1: print the character in A (BASIC: PRINT CHR$ a;)
+```
+
+The explanations are also in the assembly source and web pages you save while the box is ticked.
+
+### Getting the BASIC back
+
+A program made by `ZXSpec-C` can be turned back into BASIC. The decompiler rebuilds the listing and compiles it again. If every byte is the same, the **BASIC** tab says it is proved.
+
+The names of variables, the comments and the original line numbers are not in a compiled program, so new ones are made up. Hand-written assembly comes back as an `ASM` block. `PLAY` tunes can't be rebuilt.
+
+This works for programs compiled by the same version. Programs from other compilers are shown as machine code.
 
 ### Marking code and data
 
@@ -296,9 +350,16 @@ No program can always tell code from data, so you can put it right:
 3. Right-click a line to add a label, comment or title, make it an extra starting point, or show what refers to it.
 4. Save your work as a control file with **Ctrl+S**.
 
-**File → Import execution trace** is the most reliable way to separate code from data. It reads a list of the addresses an emulator ran, or replays an `.rzx` recording with your ROM.
+Some code is only reached by calculated jumps, which can't be followed. There are two ways to find it:
 
-The **File** menu also saves the Z80 source, a set of linked web pages, the graphics as `.png`, and a project.
+- **Tools → Find code by running the program** runs it in the built-in emulator with your ROM, pressing the keys you give and random ones, and marks what was executed.
+- **File → Import execution trace** reads a list of the addresses an emulator ran, or replays an `.rzx` recording with your ROM.
+
+The **File** menu also saves the Z80 source for a choice of assemblers, a set of linked web pages, the graphics as `.png`, the report, every file on a tape or disk, and a project.
+
+If a `.wav` recording has errors, several ways of reading it are tried and the best is kept. The report gives the time of each block and error. **Tools → Read the recording again** lets you choose the settings.
+
+For a tape with its own loader, open it on the **Snapshots** tab of the Media Toolkit and save a snapshot, then open that here.
 
 ### Control files (.ctl)
 
@@ -315,6 +376,8 @@ A control file is plain text, one entry on each line: a letter, an address and a
 | `@ 32768 label=start` | Name an address |
 | `@ 3:49152 sprite=2,16` | Graphics 2 bytes wide and 16 pixels high, in bank 3 |
 
+A control file with the same name as the program, such as `game.ctl` for `game.tap`, is used by itself.
+
 Each entry lasts until the next one. Addresses can be decimal or `$hex`.
 
 ### Decompiler command line (ZXSpec-DC)
@@ -330,19 +393,27 @@ ZXSpec-DC game.z80 --html -o out
 ZXSpec-DC game.tap --basic-only
 ```
 
-It writes the Z80 source and any BASIC listing to a folder. Without `-o`, the folder is named after the input.
+It writes the Z80 source and any BASIC listing to a folder. BASIC rebuilt from machine code is in the file ending `-rebuilt.bas`. Without `-o`, the folder is named after the input.
 
 | Option | Meaning | In the Windows program |
 |---|---|---|
 | `-o`, `--output` | Output folder | Asked when you save |
+| `--explain` | Explain each instruction and routine in words | Explain in words |
+| `--report` | Also write a report on the program | Report tab |
+| `--syntax` | Assembler to write for: `native`, `pasmo`, `sjasmplus` or `z88dk` | File → Export assembly source |
 | `--html` | Also write linked web pages | File → Export HTML |
 | `--dump-sprites` | Also save the graphics it finds as `.png` | File → Export graphics |
+| `--extract` | Only write out every file on the tape or disk | File → Extract files |
 | `--basic-only` | Only the BASIC listing | BASIC tab |
+| `--no-rebuild` | Don't rebuild compiled BASIC | |
 | `--ctl` | Use a control file | File → Open control file |
 | `--save-ctl` | Write a control file | File → Save control file |
+| `--make-ctl` | Run the program to find its code, and write a control file (needs your ROM) | Tools → Find code by running |
+| `--frames`, `--keys`, `--no-random-keys` | For `--make-ctl`: how long to run in 1/50 seconds, keys to press, and no others | same |
 | `--entry` | Extra starting point. Repeat as needed; `3:49152` means bank 3 | Right-click → Add as entry point |
 | `--trace-map` | List or bitmap of the addresses that ran, or an `.rzx` recording to replay (needs your ROM) | File → Import execution trace |
 | `--run-tape` | Really load a tape first, for games with their own loader (needs your ROM) | |
+| `--wav-noise`, `--wav-level`, `--wav-invert`, `--wav-auto` | How to read a recording: percentage to ignore, fixed middle level, turn the wave over, or try everything | Tools → Read the recording again |
 | `--org` | Load address of a raw binary | |
 | `--model` | The Spectrum model | |
 | `--rom-dir` | Folder with your ROM files | ROM Manager |
@@ -356,6 +427,9 @@ The Media Toolkit is a Windows program only. For work on many files at once it h
 
 Two panes, side by side, each hold any number of tapes and disks. Drag files from one to the other, in from Windows Explorer, or out to it.
 
+- **Inspect**, or a double-click, looks [inside a file](#the-inspector).
+- **Run** starts the archive in your emulator. Unsaved changes go to a temporary copy.
+- **New BASIC** adds a program and opens it for editing.
 - **Save as** converts the whole tape or disk to another format.
 - **Add files** and **Extract** move files between the PC and the archive. Pictures of type `.scr` and BASIC listings are converted on the way.
 - **Up**, **Down** and **Delete** change the order and remove files. **Merge** joins archives and **Split** writes each file to its own tape.
@@ -365,6 +439,23 @@ Two panes, side by side, each hold any number of tapes and disks. Drag files fro
 - Change a file's name, address or auto-run line below the list, next to a preview of its contents.
 
 Blocks of a `.tzx` tape that you don't change are saved exactly as they were, timings included.
+
+### The inspector
+
+**Inspect** opens a file from an archive, or a snapshot, in a window of its own. Which tabs it has depends on what is in it:
+
+| Tab | What it is for |
+|---|---|
+| BASIC | Read and change the listing, the auto-run line and the saved variables. Import a listing, put a file of machine code into a `REM` line, or add an empty `REM` line for one |
+| Memory and code | The bytes, which you can type over, beside the instructions with an explanation of each. Save a selection as a hex dump, disassembly or binary |
+| Graphics | Finds character sets, and shows memory as 8x8 pictures to redraw. Save them as a picture, binary, assembly or `DATA` lines |
+| Screen | Draw on the screen with pixels, lines, fills, colours, text and pictures from the Graphics tab. Save the text on it |
+| System variables | Every system variable with its value and what it is for. Snapshots only |
+| Memory map | What each part of memory is used for. Snapshots only |
+
+A Spectrum program can show one number and use another, a common trick to hide what it does. The BASIC tab shows both: `GO TO 20{=9000}` shows 20 and goes to 9000. You can change either.
+
+Changes to a file go into the archive, and are kept when you save it. Lines of BASIC that you don't change keep their exact bytes.
 
 ### Screen studio
 
@@ -378,6 +469,8 @@ Turns a picture into a Spectrum screen. Drop one on the window and move the slid
 
 Shows the inside of a snapshot. You can change the Z80 registers, the paging ports, the border and any byte of memory.
 
+- **Inspect** opens the [inspector](#the-inspector), with system variables, a memory map, BASIC, graphics and drawing.
+- **Run** starts it in your emulator.
 - Look at each 128K bank, and see which are paged in.
 - Save a bank or a range of memory as a `.bin` or a tape block.
 - Save as another snapshot format, or with **Save as loading tape** as a tape that loads and carries on from the same point.
@@ -392,7 +485,7 @@ Open a game and a `.pok` file, tick the cheats you want, and save a patched copy
 
 - **Play** sends a tape's sound to the PC's sound output. Connect it to the Spectrum's EAR socket and type `LOAD ""`.
 - **Export audio** saves a `.wav` or `.voc` at 1x, 2x or 3x speed. Only 1x loads with the Spectrum's own `LOAD`. The faster ones need a turbo loader.
-- Open a `.wav` or `.voc` recording to turn it back into a tape.
+- Open a `.wav` or `.voc` recording to turn it back into a tape. Blocks with errors are given with their time in the recording. **Reading options** tries other settings, or all of them.
 - The pulse view draws the signal of the selected block, with every pulse's length in T-states. Turn the wheel to zoom and drag to scroll.
 
 ### Batch convert
@@ -435,11 +528,15 @@ dotnet build ZXSpecSuite.sln
 dotnet test
 ```
 
+To publish a release on GitHub, push a tag such as `v0.9.2`. The workflow in `.github/workflows/release.yml` tests, builds and checks for ROMs, and attaches the zip.
+
+The two command-line programs also run on Linux and macOS with [Mono](https://www.mono-project.com/): `mono ZXSpec-C.exe game.bas`.
+
 `publish.ps1 -SkipTests` leaves out the tests, and `publish.ps1 -VerifyOnly` repeats only the ROM check.
 
 ## Testing
 
-The tests compile BASIC programs, run them in an emulator, and compare the screen with the same program run by the Spectrum's own ROM. They also assemble decompiled code again and check that every byte is the same, and read back every file format.
+The tests compile BASIC programs, run them in an emulator, and compare the screen with the same program run by the Spectrum's own ROM. They also assemble decompiled code again and check that every byte is the same, rebuild the BASIC of each compiled program and compile it again, and read back every file format.
 
 Tests that need ROMs are skipped unless you put your own in `_dev_roms\`. Git ignores that folder. Never publish it.
 
@@ -461,12 +558,14 @@ publish.ps1             tests, builds and checks a release
 build-release.bat       runs publish.ps1
 VERSION_HISTORY.md      what changed in each version
 KNOWN_ISSUES.md         known problems and limits
+COMMAND_COVERAGE.md     every BASIC keyword and how it is handled
+ROADMAP.md              ideas for later versions
 docs/TRACEABILITY.md    each feature, where it is and how it was checked
 ```
 
 ## Version history and known issues
 
-What changed in each version is in [VERSION_HISTORY.md](VERSION_HISTORY.md). Known problems and limits are in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+What changed in each version is in [VERSION_HISTORY.md](VERSION_HISTORY.md). Known problems and limits are in [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Ideas for later are in [ROADMAP.md](ROADMAP.md).
 
 ## Acknowledgements and trademarks
 

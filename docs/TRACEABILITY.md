@@ -114,6 +114,28 @@ Every item of the v1.0 specification and the feature list, where it is, and how 
 
 The feature list describes a command-line tape tool (`zxtap`). The later specification replaces it with the Windows-only Media Toolkit, so there is no command line for it.
 
+## Added in 0.9.2, after the ZX81 BASIC Toolkit
+| Feature | Where | Checked |
+|---|---|---|
+| BASIC only output | `Compiler/BasicOnly.cs` | Test: ListingToolTests, run by the real ROMs; GUI |
+| Renumber, labels to numbers | `Basic/ListingTools.cs` | Test: RenumberChangesEveryReference, RenumberedProgramsRunTheSame; GUI for Renumber |
+| Build as, start by itself, sizes | `ZXSpec-C-win`, `CompileResult.Summary` | Test: SummaryTellsTheSizes, AutoRunCanBeTurnedOff; Build as Built only |
+| BASIC rebuilt from machine code | `Decompiler/BasicRebuilder.cs`, `RuntimeMatcher.cs` | Test: RebuildTests, every test program in five settings, all identical; Run on tape, disk and snapshot files |
+| Explanations and report | `Decompiler/Explainer.cs` | Test: EveryInstructionHasWords, RoutinesAndReport; GUI |
+| pasmo, sjasmplus and z88dk source | `Decompiler/Listing.cs` | Run: every instruction and a sample assembled with pasmo 0.5.3 and sjasmplus to the same bytes. z88dk not tried |
+| Finding code by running | `Decompiler/ControlMaker.cs` | Test: RunningFindsCodeBehindCalculatedJumps; GUI |
+| Control file used by itself | `ControlMaker.Beside` | Test: SidecarControlFile |
+| Editable BASIC tab, tape from it | `ZXSpec-DC-win` | GUI: the tape made from a rebuilt listing was identical to the original |
+| Recording settings and times | `Audio/TapeAudio.cs` | Test: AudioOptionTests; GUI in the Toolkit |
+| Extract files | `Formats/FileExtractor.cs` | Test: Extraction; Run |
+| Inspector: BASIC, hidden numbers, REM | `Basic/ProgramInspector.cs`, `InspectorWindow` | Test: InspectorTests; GUI |
+| Inspector: system variables, map, fonts | `Machine/MemoryInspector.cs` | Test: InspectorTests; GUI |
+| Inspector: drawing | `Graphics/ScreenPainter.cs`, `ScreenCanvas` | Test: ScreenPainter; GUI for pixels |
+| Run from the Toolkit | `ArchiveViews.cs`, `StudioViewModels.cs` | Built only. No emulator was available |
+| Release workflow | `.github/workflows/release.yml` | Not run |
+
+Left out because they belong to the ZX81: FAST and SLOW, the ZX81 display file and character set, `.p` and `.81` files, 1K and 2K limits, and ZX80 programs.
+
 ## Known gaps
 | Gap | Reason |
 |---|---|
