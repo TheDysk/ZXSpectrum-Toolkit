@@ -85,22 +85,41 @@ public static class TapeEncoder
 }
 
 /// <summary>Recovers tape blocks from audio with a Schmitt trigger and adaptive timing, so 1x, 2x and 3x recordings all decode.</summary>
+/// <summary>
+/// How to read a recording. Hysteresis is how far the sound must cross the middle to count, as a share of its height: raise it for
+/// hiss, lower it for faint recordings. Level fixes the middle (1-254) instead of following the sound. Invert turns the wave over.
+/// </summary>
+public sealed record AudioOptions { public double Hysteresis { get; init; } = .12; public int? Level { get; init; } public bool Invert { get; init; } public override string ToString() => $"noise {Hysteresis * 100:0}%, level {(Level is int l ? l.ToString() : "automatic")}{(Invert ? ", inverted" : "")}"; }
+/// <summary>One block found in a recording, with the place it starts.</summary>
+public sealed record AudioBlock(double Seconds, string Text, bool Ok) { public string Stamp => $"[{(int)Seconds / 60:00}:{Seconds % 60:00.000}]".Replace(',', '.'); public override string ToString() => $"{Stamp} {Text}"; }
+public sealed record AudioRead(TzxImage Image, List<AudioBlock> Blocks, AudioOptions Options) { public int Errors => Blocks.Count(b => !b.Ok); }
+
 public static class TapeDecoder
 {
-    /// <summary>Edge detector with hysteresis around a slowly tracking mid level. Returns pulse widths in samples, with sub-sample edges.</summary>
-    public static List<double> DetectPulses(AudioFile a, double hysteresis = .12)
+    /// <summary>Reads a recording and says where each block is and whether its checksum is right.</summary>
+    public static AudioRead Read(AudioFile a, AudioOptions? o = null) { o ??= new(); var log = new List<AudioBlock>(); return new(Decode(a, o, log), log, o); }
+    /// <summary>Tries several ways of reading a difficult recording and returns the one with the most good blocks.</summary>
+    public static AudioRead Best(AudioFile a)
     {
-        var r = new List<double>(); var s = a.Samples; if (s.Length == 0) return r; double mid = 128, hi = 128, lo = 128, decay = Math.Exp(-1.0 / (a.SampleRate * .02)); bool state = s[0] > 128; double last = 0;
+        AudioRead? best = null; int Score(AudioRead r) => r.Blocks.Count(b => b.Ok) * 1000 - r.Errors; foreach (var o in new[] { .12, .25, .05, .4 }.SelectMany(h => new int?[] { null, 128 }.SelectMany(l => new[] { false, true }.Select(i => new AudioOptions { Hysteresis = h, Level = l, Invert = i })))) { var r = Read(a, o); if (best == null || Score(r) > Score(best)) best = r; if (r.Errors == 0 && r.Blocks.Count > 0 && o == new AudioOptions()) break; } return best!;
+    }
+    /// <summary>Edge detector with hysteresis around a slowly tracking mid level. Returns pulse widths in samples, with sub-sample edges.</summary>
+    public static List<double> DetectPulses(AudioFile a, double hysteresis = .12) => DetectPulses(a, new AudioOptions { Hysteresis = hysteresis });
+    public static List<double> DetectPulses(AudioFile a, AudioOptions o)
+    {
+        double hysteresis = o.Hysteresis;
+        var r = new List<double>(); var s = a.Samples; if (s.Length == 0) return r; if (o.Invert) s = s.Select(x => (byte)(255 - x)).ToArray(); double mid = 128, hi = 128, lo = 128, decay = Math.Exp(-1.0 / (a.SampleRate * .02)); bool state = s[0] > 128; double last = 0;
         for (int i = 1; i < s.Length; i++)
         {
-            double v = s[i]; hi = v > hi ? v : mid + (hi - mid) * decay; lo = v < lo ? v : mid + (lo - mid) * decay; mid = (hi + lo) / 2 * .02 + mid * .98; double h = Math.Max(3, (hi - lo) * hysteresis); bool n = state ? v > mid - h : v > mid + h;
+            double v = s[i]; hi = v > hi ? v : mid + (hi - mid) * decay; lo = v < lo ? v : mid + (lo - mid) * decay; mid = o.Level ?? (hi + lo) / 2 * .02 + mid * .98; double h = Math.Max(3, (hi - lo) * hysteresis); bool n = state ? v > mid - h : v > mid + h;
             if (n != state) { double th = n ? mid + h : mid - h, d = v - s[i - 1]; double at = i - (Math.Abs(d) < 1e-6 ? 0 : Compat.Clamp((v - th) / d, 0, 1)); r.Add(at - last); last = at; state = n; }
         }
         r.Add(s.Length - last); return r;
     }
-    public static TzxImage Decode(AudioFile a)
+    public static TzxImage Decode(AudioFile a) => Decode(a, new(), null);
+    static TzxImage Decode(AudioFile a, AudioOptions opt, List<AudioBlock>? log)
     {
-        var tz = new TzxImage(); var p = DetectPulses(a); double toT = 3500000.0 / a.SampleRate; int i = 0;
+        var tz = new TzxImage(); var p = DetectPulses(a, opt); var at = new double[p.Count + 1]; for (int q = 0; q < p.Count; q++) at[q + 1] = at[q] + p[q]; double toT = 3500000.0 / a.SampleRate; int i = 0;
         while (i < p.Count)
         {
             int st = i; double sum = 0; int n = 0; while (i < p.Count) { double v = p[i] * toT; if (v is < 400 or > 3200) break; if (n > 8 && Math.Abs(v - sum / n) > sum / n * .3) break; if (n is > 0 and <= 8 && Math.Abs(v - sum / n) > sum / n * .4) break; sum += v; n++; i++; }
@@ -108,7 +127,7 @@ public static class TapeDecoder
             while (i + 1 < p.Count) { double w = (p[i] + p[i + 1]) * toT; if (p[i] * toT > 2600 * k || w > 5200 * k || w < 500 * k) break; bool one = w > th; if (one) { o += w; on++; } else { z += w; zn++; } cur = cur << 1 | (one ? 1 : 0); if (++bits == 8) { d.Add((byte)cur); cur = bits = 0; } i += 2; }
             // The final half pulse merges into the silence, so accept one missing edge on the last bit.
             if (bits == 7 && i < p.Count && p[i] * toT < 2600 * k) { d.Add((byte)(cur << 1 | (p[i] * toT * 2 > th ? 1 : 0))); bits = 0; i++; }
-            if (d.Count < 2) continue; var raw = d.ToArray(); bool std = Math.Abs(k - 1) < .08; if (std) tz.Blocks.Add(TzxBlock.Standard(TapBlock.FromRaw(raw))); else tz.Blocks.Add(TzxBlock.Turbo(raw, (int)pilot, (int)s1, (int)s2, (int)(zn > 0 ? z / zn / 2 : 855 * k), (int)(on > 0 ? o / on / 2 : 1710 * k), n));
+            if (d.Count < 2) { log?.Add(new(at[st] / a.SampleRate, "Leader tone with nothing readable after it", false)); continue; } var raw = d.ToArray(); if (log != null) { var tb = TapBlock.FromRaw(raw); string what = tb.IsHeader ? $"Header: {new string(tb.Data.Skip(1).Take(10).Select(x => x is >= 32 and < 127 ? (char)x : (char)63).ToArray()).Trim()}" : tb.Flag == 0 && raw.Length < 19 ? "Header, cut short" : $"Data, {tb.Data.Length} bytes"; log.Add(new(at[st] / a.SampleRate, what + (tb.ChecksumOk ? "" : $": loading error at [{(int)(at[Math.Min(i, p.Count)] / a.SampleRate) / 60:00}:{at[Math.Min(i, p.Count)] / a.SampleRate % 60:00.000}] (checksum is wrong{(bits > 0 ? $", stopped inside byte {raw.Length + 1}" : "")})"), tb.ChecksumOk)); } bool std = Math.Abs(k - 1) < .08; if (std) tz.Blocks.Add(TzxBlock.Standard(TapBlock.FromRaw(raw))); else tz.Blocks.Add(TzxBlock.Turbo(raw, (int)pilot, (int)s1, (int)s2, (int)(zn > 0 ? z / zn / 2 : 855 * k), (int)(on > 0 ? o / on / 2 : 1710 * k), n));
         }
         return tz;
     }

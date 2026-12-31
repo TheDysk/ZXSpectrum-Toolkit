@@ -36,7 +36,7 @@ public static class BasicTokenizer
             {
                 int st = i; double v; if (bin) { while (i < s.Length && s[i] is '0' or '1') i++; v = 0; foreach (char ch in s[st..i]) v = v * 2 + ch - '0'; bin = false; }
                 else { while (i < s.Length && (char.IsDigit(s[i]) || s[i] == '.')) i++; if (i < s.Length && s[i] is 'e' or 'E') { int j = i + 1; if (j < s.Length && s[j] is '+' or '-') j++; if (j < s.Length && char.IsDigit(s[j])) { while (j < s.Length && char.IsDigit(s[j])) j++; i = j; } } if (!SpectrumFloat.TryParse(s[st..i], out v)) throw new FormatException($"Bad number '{s[st..i]}'"); }
-                foreach (char ch in s[st..i]) o.Add((byte)ch); o.Add(14); o.AddRange(SpectrumFloat.Encode(v)); continue;
+                foreach (char ch in s[st..i]) o.Add((byte)ch); if (i + 1 < s.Length && s[i] == '{' && s[i + 1] == '=') { int e = s.IndexOf('}', i); if (e < 0 || !double.TryParse(s.Substring(i + 2, e - i - 2), NumberStyles.Float, CultureInfo.InvariantCulture, out v)) throw new FormatException("A hidden value is written {=number}"); i = e + 1; } o.Add(14); o.AddRange(SpectrumFloat.Encode(v)); continue;
             }
             if (bin && c != ' ') bin = false;
             if (char.IsLetter(c) || c == '_') { while (i < s.Length && Word(s[i])) o.Add((byte)s[i++]); if (i < s.Length && s[i] == '$') { o.Add(36); i++; } if (defFn == 2) { o.Add(14); o.AddRange(new byte[5]); } continue; }
@@ -55,7 +55,8 @@ public static class BasicTokenizer
 
 /// <summary>Options for turning tokenised BASIC back into text.</summary>
 public sealed record DetokenizeOptions { public bool Is128 { get; init; } /// <summary>Report numbers whose hidden value differs from the visible digits (a common protection trick).</summary>
-    public bool FlagHiddenValues { get; init; } = true; }
+    public bool FlagHiddenValues { get; init; } = true; /// <summary>Keep the visible digits and write the hidden value after them as {=value}, which the tokenizer reads back.</summary>
+    public bool ShowHiddenValues { get; init; } }
 public static class BasicDetokenizer
 {
     public static string Detokenize(ReadOnlySpan<byte> program, DetokenizeOptions? opt = null) { var sb = new StringBuilder(); foreach (var l in BasicTokenizer.Split(program)) sb.Append(l.Number).Append(' ').Append(Line(l.Body, opt)).Append('\n'); return sb.ToString(); }
@@ -73,7 +74,7 @@ public static class BasicDetokenizer
             if (c == 34) { q = true; sb.Append('"'); numStart = -1; continue; }
             if (c == 14 && i + 5 < b.Length)
             {
-                if (opt.FlagHiddenValues && defFn == 0 && numStart >= 0) { var vis = sb.ToString(numStart, sb.Length - numStart).Trim(); double hv = SpectrumFloat.Decode(b.Slice(i + 1, 5)); double vv; bool ok = SpectrumFloat.TryParse(vis, out vv); if (sb.ToString().TrimEnd().EndsWith("BIN " + vis)) { vv = 0; foreach (char ch in vis) vv = vv * 2 + ch - '0'; ok = true; } if (ok && Math.Abs(hv - vv) > Math.Abs(vv) * 1e-6 + 1e-9) { sb.Length = numStart; sb.Append(hv.ToString("R", CultureInfo.InvariantCulture)); } } i += 5; numStart = -1; continue;
+                if (opt.FlagHiddenValues && defFn == 0 && numStart >= 0) { var vis = sb.ToString(numStart, sb.Length - numStart).Trim(); double hv = SpectrumFloat.Decode(b.Slice(i + 1, 5)); double vv; bool ok = SpectrumFloat.TryParse(vis, out vv); if (sb.ToString().TrimEnd().EndsWith("BIN " + vis)) { vv = 0; foreach (char ch in vis) vv = vv * 2 + ch - '0'; ok = true; } if (ok && Math.Abs(hv - vv) > Math.Abs(vv) * 1e-6 + 1e-9) { if (opt.ShowHiddenValues) sb.Append("{=").Append(hv.ToString("R", CultureInfo.InvariantCulture)).Append('}'); else { sb.Length = numStart; sb.Append(hv.ToString("R", CultureInfo.InvariantCulture)); } } } i += 5; numStart = -1; continue;
             }
             if (c >= (opt.Is128 ? 0xA3 : 0xA5)) { Token(sb, c); numStart = -1; if (c == 0xEA) rem = true; if (c == 0xCE) defFn = 1; continue; }
             if (c is >= 48 and <= 57 or 46) { if (numStart < 0 && !(sb.Length > 0 && char.IsLetter(sb[^1]))) numStart = sb.Length; } else if (c != 32 && !(numStart >= 0 && (c is 69 or 101 or 43 or 45))) numStart = -1;

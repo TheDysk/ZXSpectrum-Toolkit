@@ -217,10 +217,10 @@ public static class Z80Decoder
                     case 1: _t = y == 6 ? "OUT (C),0" : $"OUT (C),{R8[y]}"; _undoc = y == 6; T(12); return;
                     case 2: _t = (q == 0 ? "SBC HL," : "ADC HL,") + Rp[p]; T(15); return;
                     case 3:
-                        if (p == 2) { Raw(op); _pc += 0; return; }
+                        if (p == 2) { _ = q == 0 ? W(true, true) : W(true); Raw(op); _t += $",${_word & 0xFF:X2},${_word >> 8:X2}"; T(20); return; }
                         _t = q == 0 ? $"LD ({W(true, true)}),{Rp[p]}" : $"LD {Rp[p]},({W(true)})"; T(20); return;
                     case 4: if (y == 0) { _t = "NEG"; T(8); return; } break;
-                    case 5: if (y == 0) { _t = "RETN"; _flow = FlowKind.Return; T(14); return; } if (y == 1) { _t = "RETI"; _flow = FlowKind.Return; T(14); return; } break;
+                    case 5: if (y == 0) { _t = "RETN"; _flow = FlowKind.Return; T(14); return; } if (y == 1) { _t = "RETI"; _flow = FlowKind.Return; T(14); return; } Raw(op); _flow = FlowKind.Return; T(14); return;
                     case 6: if (y == 0) { _t = "IM 0"; T(8); return; } if (y == 2) { _t = "IM 1"; T(8); return; } if (y == 3) { _t = "IM 2"; T(8); return; } break;
                     case 7:
                         string[] m = { "LD I,A", "LD R,A", "LD A,I", "LD A,R", "RRD", "RLD" };

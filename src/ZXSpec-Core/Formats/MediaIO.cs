@@ -16,6 +16,9 @@ public static class MediaIO
     public static readonly string[] AllExtensions = { "tap", "tzx", "sna", "z80", "szx", "trd", "scl", "dsk", "mdr", "rom", "if2", "hdf", "scr", "rzx", "wav", "voc", "pok" };
     public static string ExtensionOf(string path) => System.IO.Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
 
+    /// <summary>Loads a recording with settings of the caller's choice.</summary>
+    public static (MediaDocument Document, Audio.AudioRead Read) LoadAudio(string path, Audio.AudioOptions? options) { var d = File.ReadAllBytes(path); var a = Audio.AudioFile.Parse(d); var r = options == null ? Audio.TapeDecoder.Best(a) : Audio.TapeDecoder.Read(a, options); return (FromAudio(r, ExtensionOf(path), path, d), r); }
+    static MediaDocument FromAudio(Audio.AudioRead r, string ext, string path, byte[] d) { var c = r.Image.ToContainer(); c.Format = ext.ToUpperInvariant(); return new() { Path = path, Format = ext, Kind = MediaKind.Audio, Container = c, Image = r.Image, Raw = d }; }
     public static MediaDocument Load(string path) => Parse(File.ReadAllBytes(path), ExtensionOf(path), path);
     public static MediaDocument Parse(byte[] d, string ext, string path = "")
     {
@@ -30,7 +33,7 @@ public static class MediaIO
             case "scr": return new() { Path = path, Format = ext, Kind = MediaKind.Screen, Image = Graphics.ScreenImage.Parse(d), Raw = d };
             case "rzx": { var i = RzxFile.Parse(d); return new() { Path = path, Format = ext, Kind = MediaKind.Replay, Image = i, Snapshot = i.LoadSnapshot(), Raw = d }; }
             case "rom": case "if2": return new() { Path = path, Format = ext, Kind = MediaKind.Rom, Image = d, Raw = d };
-            case "wav": case "voc": { var a = Audio.AudioFile.Parse(d); var t = Audio.TapeDecoder.Decode(a); var c = t.ToContainer(); c.Format = ext.ToUpperInvariant(); return new() { Path = path, Format = ext, Kind = MediaKind.Audio, Container = c, Image = t, Raw = d }; }
+            case "wav": case "voc": return FromAudio(Audio.TapeDecoder.Read(Audio.AudioFile.Parse(d)), ext, path, d);
             case "pok": return new() { Path = path, Format = ext, Kind = MediaKind.Trainer, Image = PokFile.Parse(Compat.Latin1.GetString(d)), Raw = d };
         }
         throw new MediaFormatException($"'.{ext}' is not a supported format.");

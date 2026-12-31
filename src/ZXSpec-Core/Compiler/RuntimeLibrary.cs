@@ -1716,4 +1716,6 @@ rt_play:
     }
     static string StripComment(string l) { int i = l.IndexOf(';'); return i < 0 ? l : l[..i]; }
     public static IReadOnlyCollection<string> Names => Parts.Keys;
+    /// <summary>Source of every routine, for recognising them in compiled programs.</summary>
+    public static IReadOnlyDictionary<string, string> Routines => Parts;
 }

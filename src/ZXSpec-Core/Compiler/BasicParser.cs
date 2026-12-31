@@ -204,7 +204,7 @@ public sealed class BasicParser
         string Name() => a.Count > 0 ? a[0].TrimStart('@').ToLowerInvariant() : throw Err($"#{d} needs a name"); void Add(Asset x) { x.Bank = _bank; x.Src = _src; if (_prog.Assets.Any(y => y.Name == x.Name && y.Kind != "FONT")) throw Err($"'{x.Name}' is already defined"); _prog.Assets.Add(x); }
         switch (d)
         {
-            case "ORG": _prog.Org = IntArg(rest); return; case "MODEL": _prog.Model = rest; return; case "BREAK": _prog.Break = !rest.Equals("OFF", StringComparison.OrdinalIgnoreCase); return; case "SCREEN": _prog.Screen = ToScreen(Load(rest)); return;
+            case "ORG": _prog.Org = IntArg(rest); return; case "MODEL": _prog.Model = rest; return; case "BASIC_ONLY": return; case "BREAK": _prog.Break = !rest.Equals("OFF", StringComparison.OrdinalIgnoreCase); return; case "SCREEN": _prog.Screen = ToScreen(Load(rest)); return;
             case "INT": case "INTEGER": case "BYTE": case "FLOAT": { var ty = d == "INTEGER" ? "INT" : d; foreach (var v in a) if (v.Equals("ALL", StringComparison.OrdinalIgnoreCase)) _prog.AllType = ty; else _prog.Types[v.TrimEnd('(', ')').ToLowerInvariant()] = ty; return; }
             case "BANK": _bank = rest.Equals("MAIN", StringComparison.OrdinalIgnoreCase) || rest.Length == 0 ? -1 : IntArg(rest); if (_bank > 7 || _bank is 2 or 5) throw Err("Use banks 0, 1, 3, 4, 6 or 7: banks 2 and 5 are always in main memory"); return;
             case "INCBIN": if (a.Count < 2) throw Err("Use #INCBIN name,\"file\""); Add(new Asset { Kind = "BIN", Name = Name(), Data = Load(a[1]) }); return;

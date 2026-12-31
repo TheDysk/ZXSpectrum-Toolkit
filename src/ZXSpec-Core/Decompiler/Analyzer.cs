@@ -35,7 +35,7 @@ public sealed class MemoryImage
     public static MemoryImage FromBinary(byte[] d, int org, HardwareProfile p, string name = "") { var st = new SpectrumMachineState(p); st.WriteRange(org, d); var m = new MemoryImage { State = st, Source = name }; m.Loaded.Add((m.At(org, 0), d.Length)); m.Entries.Add(m.At(org, 0)); return m; }
     static bool LooksLikeReturn(SpectrumMachineState s, int a) => s.Read(a - 3) == 0xCD || (s.Read(a - 3) & 0xC7) == 0xC4 || (s.Read(a - 1) & 0xC7) == 0xC7;
     static List<int> Usrs(byte[] p) { var l = new List<int>(); foreach (var ln in Basic.BasicTokenizer.Split(p)) { var one = Basic.BasicTokenizer.Join(new[] { ln }); if (Formats.SnapshotConverter.FindUsr(one) is int u) l.Add(u); } return l; }
-    static List<int> BankLoads(Formats.MediaContainer c) { var l = new List<int>(); foreach (var p in c.Files.Where(f => f.Type == Formats.MediaFileType.Program)) foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(Basic.BasicDetokenizer.Detokenize(p.Data), @"OUT 32765,(\d+): ?(?:[^\n]*\n)?[^\n]*LOAD")) l.Add(int.Parse(m.Groups[1].Value) & 7); return l; }
+    static List<int> BankLoads(Formats.MediaContainer c) { var l = new List<int>(); foreach (var p in c.Files.Where(f => f.Type == Formats.MediaFileType.Program)) foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(Basic.BasicDetokenizer.Detokenize(p.Data), @"OUT 32765,(\d+)(?::[^\n]*?LOAD|[^\n]*\n[^\n]*?LOAD)")) l.Add(int.Parse(m.Groups[1].Value) & 7); return l; }
 }
 
 /// <summary>Result of tracing an image: instructions, regions, cross references and self-modifying writes.</summary>

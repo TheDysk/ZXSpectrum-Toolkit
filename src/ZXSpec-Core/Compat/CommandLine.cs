@@ -13,7 +13,7 @@ public sealed class CliOption<T> : CliOption
     public override void Set(string? text)
     {
         object v; var t = typeof(T); string n = Names[Names.Length - 1];
-        if (t == typeof(bool)) v = text == null || (bool.TryParse(text, out var b) ? b : throw new ArgumentException($"{n} is a switch and takes no value.")); else if (text == null || text.Length == 0) throw new ArgumentException($"{n} needs a value."); else if (t == typeof(string)) v = text; else if (t == typeof(int?)) v = int.TryParse(text, out int i) ? i : throw new ArgumentException($"{n} needs a whole number, not '{text}'."); else if (t == typeof(FileInfo)) v = new FileInfo(text); else if (t == typeof(DirectoryInfo)) v = new DirectoryInfo(text); else if (t == typeof(string[])) v = (Value as string[] ?? Array.Empty<string>()).Append(text).ToArray(); else throw new NotSupportedException(t.Name);
+        if (t == typeof(bool)) v = text == null || (bool.TryParse(text, out var b) ? b : throw new ArgumentException($"{n} is a switch and takes no value.")); else if (text == null || text.Length == 0) throw new ArgumentException($"{n} needs a value."); else if (t == typeof(string)) v = text; else if (t == typeof(int?) || t == typeof(int)) v = int.TryParse(text, out int i) ? i : throw new ArgumentException($"{n} needs a whole number, not '{text}'."); else if (t == typeof(FileInfo)) v = new FileInfo(text); else if (t == typeof(DirectoryInfo)) v = new DirectoryInfo(text); else if (t == typeof(string[])) v = (Value as string[] ?? Array.Empty<string>()).Append(text).ToArray(); else throw new NotSupportedException(t.Name);
         if (Seen && t != typeof(string[]) && t != typeof(bool)) throw new ArgumentException($"{n} was given twice."); Seen = true; Value = (T)v;
     }
 }
@@ -27,7 +27,7 @@ public sealed class CommandLine
     {
         try
         {
-            if (args.Any(a => a is "--help" or "-h" or "-?" or "/?")) { output.Write(Help()); return 0; } if (args.Contains("--version")) { output.WriteLine(Version); return 0; } bool plain = false;
+            if (args.Any(a => a is "--help" or "--?" or "-h" or "-?" or "/?")) { output.Write(Help()); return 0; } if (args.Contains("--version")) { output.WriteLine(Version); return 0; } bool plain = false;
             for (int i = 0; i < args.Length; i++)
             {
                 var a = args[i]; if (a == "--" && !plain) { plain = true; continue; } if (plain || a.Length < 2 || a[0] != '-') { if (Input.Length > 0) throw new ArgumentException($"Only one input file is allowed, but '{a}' was also given."); Input = a; continue; }

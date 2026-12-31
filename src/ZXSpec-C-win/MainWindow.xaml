@@ -9,6 +9,8 @@
     <KeyBinding Key="O" Modifiers="Ctrl" Command="{Binding OpenCommand}" />
     <KeyBinding Key="S" Modifiers="Ctrl" Command="{Binding SaveCommand}" />
     <KeyBinding Key="F5" Command="{Binding BuildCommand}" />
+    <KeyBinding Key="F5" Modifiers="Shift" Command="{Binding BuildAsCommand}" />
+    <KeyBinding Key="F1" Command="{Binding HelpCommand}" />
     <KeyBinding Key="F6" Command="{Binding RunCommand}" />
     <KeyBinding Key="F7" Command="{Binding PreviewCommand}" />
   </Window.InputBindings>
@@ -27,17 +29,25 @@
       </MenuItem>
       <MenuItem Header="_Build">
         <MenuItem Header="_Build" InputGestureText="F5" Command="{Binding BuildCommand}" />
+        <MenuItem Header="Build _as..." InputGestureText="Shift+F5" Command="{Binding BuildAsCommand}" />
         <MenuItem Header="Build and _run in emulator" InputGestureText="F6" Command="{Binding RunCommand}" />
         <MenuItem Header="_Preview here" InputGestureText="F7" Command="{Binding PreviewCommand}" />
         <Separator />
         <MenuItem Header="Loading _screen..." Command="{Binding ChooseScreenCommand}" />
         <MenuItem Header="Remove loading screen" Command="{Binding ClearScreenCommand}" />
         <Separator />
+        <MenuItem Header="_Start by itself after loading" IsCheckable="True" IsChecked="{Binding AutoStart}" />
         <MenuItem Header="_Debug checks (overflow, stack, line numbers)" IsCheckable="True" IsChecked="{Binding DebugChecks}" />
         <MenuItem Header="Allow B_REAK to stop loops" IsCheckable="True" IsChecked="{Binding BreakChecks}" />
         <MenuItem Header="_Keep line 0/1 REM code at its address" IsCheckable="True" IsChecked="{Binding KeepRem}" />
       </MenuItem>
-      <MenuItem Header="_Tools"><MenuItem Header="_ROM Manager and emulator..." Command="{Binding SettingsCommand}" /></MenuItem>
+      <MenuItem Header="_Tools">
+        <MenuItem Header="_Renumber lines..." Command="{Binding RenumberCommand}" />
+        <MenuItem Header="_Labels to line numbers" Command="{Binding NumbersCommand}" />
+        <Separator />
+        <MenuItem Header="_ROM Manager and emulator..." Command="{Binding SettingsCommand}" />
+      </MenuItem>
+      <MenuItem Header="_Help"><MenuItem Header="_How it works" InputGestureText="F1" Command="{Binding HelpCommand}" /><MenuItem Header="_About ZXSpec-C" Command="{Binding AboutCommand}" /></MenuItem>
     </Menu>
     <Rectangle DockPanel.Dock="Top" Height="3" Fill="{StaticResource Stripes}" />
     <Border DockPanel.Dock="Top" Background="{StaticResource Card}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="10,7">
@@ -47,9 +57,10 @@
         <Button Content="_Preview" Command="{Binding PreviewCommand}" ToolTip="F7: run in the built-in emulator" Margin="0,0,18,0" />
         <ComboBox ItemsSource="{Binding Models}" SelectedItem="{Binding Model}" DisplayMemberPath="Name" Width="205" ToolTip="Target Spectrum model" AutomationProperties.Name="Target model" />
         <ComboBox ItemsSource="{Binding Formats}" SelectedItem="{Binding Format}" DisplayMemberPath="Name" Width="150" ToolTip="Output format" AutomationProperties.Name="Output format" />
-        <ComboBox ItemsSource="{Binding MathModes}" SelectedItem="{Binding Math}" DisplayMemberPath="Name" Width="150" ToolTip="How numbers are stored" AutomationProperties.Name="Number handling" />
+        <ComboBox ItemsSource="{Binding Outputs}" SelectedItem="{Binding Output}" DisplayMemberPath="Name" Width="125" ToolTip="Compile to machine code, or save as ordinary BASIC" AutomationProperties.Name="Kind of output" />
+        <ComboBox ItemsSource="{Binding MathModes}" IsEnabled="{Binding IsCode}" SelectedItem="{Binding Math}" DisplayMemberPath="Name" Width="150" ToolTip="How numbers are stored" AutomationProperties.Name="Number handling" />
         <TextBlock Style="{StaticResource Field}" Text="Origin" />
-        <TextBox Text="{Binding Org, UpdateSourceTrigger=PropertyChanged}" Width="70" ToolTip="Blank uses the model's default" AutomationProperties.Name="Origin address" />
+        <TextBox IsEnabled="{Binding IsCode}" Text="{Binding Org, UpdateSourceTrigger=PropertyChanged}" Width="70" ToolTip="Blank uses the model's default" AutomationProperties.Name="Origin address" />
       </WrapPanel>
     </Border>
     <StatusBar DockPanel.Dock="Bottom" Background="{StaticResource Header}" Foreground="White">
@@ -104,7 +115,7 @@
               <Button Content="Left" Command="{Binding EditCommand}" CommandParameter="left" /><Button Content="Right" Command="{Binding EditCommand}" CommandParameter="right" /><Button Content="Up" Command="{Binding EditCommand}" CommandParameter="up" /><Button Content="Down" Command="{Binding EditCommand}" CommandParameter="down" />
             </WrapPanel>
             <Border DockPanel.Dock="Right" Width="120" Margin="10,0,0,0"><StackPanel><TextBlock Text="Preview" Foreground="{StaticResource Muted}" /><Image Source="{Binding SpritePreview}" Stretch="None" HorizontalAlignment="Left" Margin="0,4" /><TextBlock Style="{StaticResource Hint}" Text="Left button draws, right button erases." Margin="0,10,0,0" /></StackPanel></Border>
-            <local:PixelGrid x:Name="SpriteGrid" Art="{Binding Sprite}" />
+            <w:PixelGrid x:Name="SpriteGrid" Art="{Binding Sprite}" />
           </DockPanel>
         </TabItem>
         <TabItem Header="Tiles and maps" x:Name="MapTab">
@@ -115,7 +126,7 @@
             </WrapPanel>
             <Grid DockPanel.Dock="Top" Height="210">
               <Grid.ColumnDefinitions><ColumnDefinition Width="175" /><ColumnDefinition Width="110" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-              <local:PixelGrid x:Name="TileGrid" Art="{Binding SelectedTile.Art}" Attr="{Binding SelectedTile.Attr, FallbackValue=56, Mode=OneWay}" Height="170" VerticalAlignment="Top" />
+              <w:PixelGrid x:Name="TileGrid" Art="{Binding SelectedTile.Art}" Attr="{Binding SelectedTile.Attr, FallbackValue=56, Mode=OneWay}" Height="170" VerticalAlignment="Top" />
               <StackPanel Grid.Column="1" Margin="0,0,10,0">
                 <TextBlock Text="INK" Foreground="{StaticResource Muted}" /><ComboBox ItemsSource="{Binding Colours}" SelectedIndex="{Binding Ink}" Margin="0,0,0,4" AutomationProperties.Name="Tile ink" />
                 <TextBlock Text="PAPER" Foreground="{StaticResource Muted}" /><ComboBox ItemsSource="{Binding Colours}" SelectedIndex="{Binding Paper}" Margin="0,0,0,6" AutomationProperties.Name="Tile paper" />
