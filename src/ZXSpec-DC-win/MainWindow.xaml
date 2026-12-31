@@ -9,6 +9,7 @@
     <KeyBinding Key="S" Modifiers="Ctrl" Command="{Binding SaveCtlCommand}" />
     <KeyBinding Key="Left" Modifiers="Alt" Command="{Binding BackCommand}" />
     <KeyBinding Key="Right" Modifiers="Alt" Command="{Binding ForwardCommand}" />
+    <KeyBinding Key="F1" Command="{Binding HelpCommand}" />
     <KeyBinding Key="B" Modifiers="Ctrl" Command="{Binding BookmarkCommand}" />
   </Window.InputBindings>
   <Window.Resources>
@@ -35,11 +36,24 @@
         <MenuItem Header="_Save control file..." InputGestureText="Ctrl+S" Command="{Binding SaveCtlCommand}" />
         <MenuItem Header="Save _project..." Command="{Binding SaveProjectCommand}" />
         <Separator />
-        <MenuItem Header="Export _assembly source..." Command="{Binding ExportAsmCommand}" />
+        <MenuItem Header="Export _assembly source">
+          <MenuItem Header="For _ZXSpec-C..." Command="{Binding ExportAsmCommand}" CommandParameter="Native" />
+          <MenuItem Header="For _pasmo..." Command="{Binding ExportAsmCommand}" CommandParameter="Pasmo" />
+          <MenuItem Header="For _sjasmplus..." Command="{Binding ExportAsmCommand}" CommandParameter="Sjasmplus" />
+          <MenuItem Header="For z_88dk..." Command="{Binding ExportAsmCommand}" CommandParameter="Z88dk" />
+        </MenuItem>
         <MenuItem Header="Export _HTML..." Command="{Binding ExportHtmlCommand}" />
         <MenuItem Header="Export _graphics as PNG..." Command="{Binding ExportSpritesCommand}" />
+        <MenuItem Header="Save _report..." Command="{Binding SaveReportCommand}" />
+        <MenuItem Header="E_xtract files..." Command="{Binding ExtractCommand}" />
       </MenuItem>
-      <MenuItem Header="_Tools"><MenuItem Header="_ROM Manager..." Command="{Binding SettingsCommand}" /></MenuItem>
+      <MenuItem Header="_Tools">
+        <MenuItem Header="_Find code by running the program..." Command="{Binding RunCommand}" />
+        <MenuItem Header="Read the re_cording again..." Command="{Binding AudioCommand}" />
+        <Separator />
+        <MenuItem Header="_ROM Manager..." Command="{Binding SettingsCommand}" />
+      </MenuItem>
+      <MenuItem Header="_Help"><MenuItem Header="_How it works" InputGestureText="F1" Command="{Binding HelpCommand}" /><MenuItem Header="_About ZXSpec-DC" Command="{Binding AboutCommand}" /></MenuItem>
     </Menu>
     <Rectangle DockPanel.Dock="Top" Height="3" Fill="{StaticResource Stripes}" />
     <Border DockPanel.Dock="Top" Background="{StaticResource Card}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="10,7">
@@ -47,7 +61,8 @@
         <Button Content="_Open..." Style="{StaticResource Primary}" Command="{Binding OpenCommand}" />
         <Button Content="&#x2190; Back" Command="{Binding BackCommand}" ToolTip="Alt+Left" /><Button Content="Forward &#x2192;" Command="{Binding ForwardCommand}" ToolTip="Alt+Right" Margin="0,0,16,0" />
         <TextBlock Style="{StaticResource Field}" Text="Go to or find" /><TextBox x:Name="GoBox" Text="{Binding GoToText, UpdateSourceTrigger=PropertyChanged}" Width="170" KeyDown="OnGoKey" ToolTip="Address, label or text" AutomationProperties.Name="Go to or find" /><Button Content="Go" Command="{Binding GoToCommand}" Margin="4,0,16,0" />
-        <TextBlock Style="{StaticResource Field}" Text="Mark selection" /><Button Content="Code" Command="{Binding MarkCommand}" CommandParameter="Code" Margin="0,0,2,0" /><Button Content="Bytes" Command="{Binding MarkCommand}" CommandParameter="Byte" Margin="0,0,2,0" /><Button Content="Words" Command="{Binding MarkCommand}" CommandParameter="Word" Margin="0,0,2,0" /><Button Content="Text" Command="{Binding MarkCommand}" CommandParameter="Text" Margin="0,0,2,0" /><Button Content="Sprite" Command="{Binding MarkCommand}" CommandParameter="Sprite" Margin="0,0,2,0" /><Button Content="Auto" Command="{Binding MarkCommand}" CommandParameter="Unknown" />
+        <TextBlock Style="{StaticResource Field}" Text="Mark selection" /><Button Content="Code" Command="{Binding MarkCommand}" CommandParameter="Code" Margin="0,0,2,0" /><Button Content="Bytes" Command="{Binding MarkCommand}" CommandParameter="Byte" Margin="0,0,2,0" /><Button Content="Words" Command="{Binding MarkCommand}" CommandParameter="Word" Margin="0,0,2,0" /><Button Content="Text" Command="{Binding MarkCommand}" CommandParameter="Text" Margin="0,0,2,0" /><Button Content="Sprite" Command="{Binding MarkCommand}" CommandParameter="Sprite" Margin="0,0,2,0" /><Button Content="Auto" Command="{Binding MarkCommand}" CommandParameter="Unknown" Margin="0,0,16,0" />
+        <CheckBox Content="Explain in words" IsChecked="{Binding Explain}" ToolTip="Say what each instruction and routine does" />
       </WrapPanel>
     </Border>
     <StatusBar DockPanel.Dock="Bottom" Background="{StaticResource Header}" Foreground="White"><StatusBarItem><TextBlock Text="{Binding Status}" /></StatusBarItem></StatusBar>
@@ -95,7 +110,13 @@
             </ListView.ItemTemplate>
           </ListView>
         </TabItem>
-        <TabItem Header="BASIC"><w:CodeEditor Text="{Binding Basic, Mode=OneWay}" IsReadOnly="True" /></TabItem>
+        <TabItem Header="BASIC">
+          <DockPanel>
+            <WrapPanel DockPanel.Dock="Top" Margin="8,8,8,4"><ComboBox ItemsSource="{Binding Listings}" SelectedItem="{Binding Listing}" IsEnabled="{Binding HasListings}" Width="380" AutomationProperties.Name="BASIC listing" /><Button Content="Save listing..." Command="{Binding SaveListingCommand}" /><Button Content="Make tape..." Command="{Binding MakeTapeCommand}" ToolTip="Save this listing, with your changes, as a tape or snapshot" /></WrapPanel>
+            <w:CodeEditor Text="{Binding Basic}" />
+          </DockPanel>
+        </TabItem>
+        <TabItem Header="Report"><TextBox Text="{Binding Report, Mode=OneWay}" IsReadOnly="True" FontFamily="{StaticResource Mono}" BorderThickness="0" Padding="12" VerticalContentAlignment="Top" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Report" /></TabItem>
       </TabControl>
       <GridSplitter Grid.Column="3" Grid.RowSpan="3" HorizontalAlignment="Stretch" />
       <DockPanel Grid.Column="4" Grid.RowSpan="3">
