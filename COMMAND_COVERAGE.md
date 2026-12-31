@@ -1,6 +1,6 @@
 # Spectrum BASIC command coverage
 
-How the compiler (version 0.9.2) handles every keyword of 48K, 128K and +3 BASIC, and how a compiled program differs from the same program run by the Spectrum itself.
+How the compiler (version 0.9.3) handles every keyword of 48K, 128K and +3 BASIC, and how a compiled program differs from the same program run by the Spectrum itself.
 
 **BASIC only** output is ordinary BASIC, so every keyword works there exactly as on a Spectrum. This page is about programs compiled to machine code.
 
@@ -17,9 +17,9 @@ How the compiler (version 0.9.2) handles every keyword of 48K, 128K and +3 BASIC
 
 | Keyword | Difference |
 |---|---|
-| `CLEAR` | Clears the variables and the screen. Its address is ignored, with a warning, because the compiler sets the memory limit |
+| `CLEAR` | Clears the variables and the screen, and empties the `GO SUB` stack. The program stays below the lowest `CLEAR` address in the listing from the start, not only from the moment `CLEAR` runs. A calculated address gives a warning |
 | `INPUT` | Takes numbers and expressions, but not the names of the program's variables. The cursor can't be moved |
-| `LOAD`, `SAVE`, `VERIFY` | Work with `CODE`, `SCREEN$` and `DATA`. A BASIC program can't be loaded or saved |
+| `LOAD`, `SAVE`, `VERIFY` | Work with `CODE`, `SCREEN$` and `DATA`. A BASIC program can't be loaded or saved. They always use the tape |
 | `PLAY` | The strings must be constant. Three channels, no MIDI |
 | `RETURN` | Without a `GO SUB` it does not give report 7 |
 | `VAL`, `VAL$` | Can't use the program's variables: `VAL "a+1"` stops with report 2 |

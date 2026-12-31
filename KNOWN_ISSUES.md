@@ -1,6 +1,6 @@
 # Known issues
 
-Problems and limits in the current version (0.9.2), with ways round them where there are any.
+Problems and limits in the current version (0.9.3), with ways round them where there are any.
 
 ## Reporting a problem
 
@@ -26,7 +26,11 @@ Please open an [issue on GitHub](../../issues) with:
 - `LOAD` and `SAVE` work with CODE, SCREEN$ and arrays, but not with BASIC programs.
 - `MERGE`, `CONTINUE`, `FORMAT` and the Microdrive commands give an error.
 - `LIST` and `LLIST` are ignored, because a compiled program has no listing.
-- The address in `CLEAR` is ignored. The compiler sets the memory limit itself.
+- Machine code in a string only works if that string is the first variable the program makes, and keeps its length.
+- Machine code that reads or changes the BASIC program, or finds BASIC variables by name, doesn't work in a compiled program. Use **BASIC only**.
+- `LOAD` in a compiled program always reads the tape. `CODE` blocks copied to a disk or cartridge aren't found, and snapshots leave them out.
+- Machine code in `REM` lines can't stay at its address in `.trd`, `.scl` and `.mdr` files, which move BASIC. In `.bin` files it is always moved.
+- Projects saved by version 0.9.2 or earlier still move `REM` code. Turn on **Build → Keep machine code in REM lines at its address** and save them again.
 - `INPUT` can delete characters, but the cursor can't be moved.
 - `.rom` cartridges can't use the Spectrum's ROM, so only part of BASIC compiles to them. The compiler names the statement that doesn't.
 

@@ -42,7 +42,7 @@ Every item of the v1.0 specification and the feature list, where it is, and how 
 |---|---|---|
 | 48K, 128K and +3 BASIC | `BasicParser`, `CodeGenerator`, `PlayCompiler` | Test: MatchesInterpreter, PlayDrivesTheAyChip, Plus3DiskCommands. **Partial**: see *Known gaps* |
 | Whole numbers and 5-byte numbers | `TypeInference`, `CodeGenerator` | Test: IntegerInference, MatchesInterpreterWithFloatsAndChecks |
-| REM machine code relocation | `RemRelocator` | Test: RemCodeIsRelocated, RemCodeCanStayAtItsAddress |
+| REM machine code: kept in place, or moved | `EmbeddedCode`, `RemRelocator` | Test: MachineCodeTests, RemCodeIsRelocated, RemCodeCanStayAtItsAddress |
 | DATA tables, UDG block copies | `CodeGenerator` | Test: UdgDirectiveAndLoops, MatchesInterpreter |
 | `#SPRITE`, `#UDG`, `#MAP` with RLE, `#BANK` | `BasicParser` | Test: SpritesAndMapsDraw, BankRulesAreChecked |
 | Only used routines linked | `RuntimeLibrary` | Test: OnlyUsedRoutinesAreLinked |
@@ -135,6 +135,24 @@ The feature list describes a command-line tape tool (`zxtap`). The later specifi
 | Release workflow | `.github/workflows/release.yml` | Not run |
 
 Left out because they belong to the ZX81: FAST and SLOW, the ZX81 display file and character set, `.p` and `.81` files, 1K and 2K limits, and ZX80 programs.
+
+## Added in 0.9.3: existing machine code
+The tests are in `MachineCodeTests`. Each makes a tape, runs it with the real ROM as BASIC, compiles it, runs that too, and compares the screens. The first eight are the ones in the machine code specification.
+
+| Case | Where | Checked |
+|---|---|---|
+| 1. `CALL` a `REM` and use the result | `Compiler/EmbeddedCode.cs`, `ProgramImage` | Test01_CallAndReturnValue, UsrReturnsBc |
+| 2. Absolute jumps in a `REM` | the same | Test02_AbsoluteJumpAndCall, AddressTablesInARem |
+| 3. Several and calculated entry points | the same | Test03_SeveralAndCalculatedEntryPoints, AddressesInVariablesAndFromProg |
+| 4. Data across `REM` lines | the same | Test04_DataAcrossRemLines, EveryByteOfARemSurvives |
+| 5. Hidden and unusual line numbers | `BasicParser`, `BasicProgram.Split` | Test05_HiddenLines, RepeatedAndHighLineNumbers |
+| 6. `CLEAR` and a `DATA` loader | `BasicCompiler.Blocked` | Test06_ClearAndDataLoader, LowClearMovesTheProgram, StringsStopAtClear, NoRoomBelowClearIsAnError |
+| 7. Code in a string | `CodeGenerator.PeekVars` | Test07_CodeInAString, StringsFoundInOtherWays |
+| 8. Printer buffer and UDGs | `BasicCompiler` | Test08_PrinterBufferAndUdgs |
+| `CODE` blocks | `#BLOCK`, `#BLOCKS` | CodeBlocksStayOnTheTape, BlocksAndReservedMemoryAreKeptClear |
+| Samples | `samples/machine-code` | SamplesRunTheSameCompiledAndNot |
+
+The specification gives 23759 for the start of the `REM` text. That is the address of the `REM` keyword. The text starts at 23760, so the tests use that, and the addresses inside the code of test 2 follow from it. Line 32768 in test 5 is last in the program, because a Spectrum stops reading there. The loop in test 6 ends where its data does.
 
 ## Known gaps
 | Gap | Reason |

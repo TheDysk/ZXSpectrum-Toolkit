@@ -30,6 +30,14 @@
 
 `src/Shared.Wpf` is linked into the three Windows programs, not a project. `Popups` has the help, About and question windows. The Toolkit's inspector is `InspectorWindow` and `InspectorViewModel`.
 
+## Existing machine code
+`EmbeddedCode` finds the machine code in a program and the memory it needs. `ProgramImage` builds the BASIC part of the output around it. `docs/MACHINE-CODE.md` says what must happen in each case, and `MachineCodeTests` checks it.
+- BASIC starts at 23755, and the text of the first line's `REM` at **23760**, not 23759. There are 6 bytes between the texts of two `REM` lines that follow each other.
+- `REM` code stays in place by default (`RemMode.KeepAddress`). The code generator's own output must never overlap an `Obstacle`: a `CLEAR` limit, a `CODE` block or `#RESERVE`. The compiler tries other start addresses, then gives an error.
+- Compiled programs must not use 23296 to 23551 or the UDG area for themselves.
+- The ROM's tape routines change `$5C74`, which the loader's own `RANDOMIZE USR` still needs. Save and restore it.
+- A new sample in `samples/machine-code` is tested automatically. Change the count in `ThereIsASampleForEachWay`.
+
 ## The BASIC rebuilder
 `BasicRebuilder` follows compiled code one instruction pattern at a time and turns each back into the expression or statement that made it. The patterns mirror `CodeGenerator`. So:
 - **Any change to the code generator, the runtime library or the peephole rules needs the same change in `BasicRebuilder`.** `RebuildTests` fails if it is forgotten.
@@ -37,12 +45,16 @@
 - The result counts as verified only when compiling it again gives identical bytes. Never weaken that check.
 - What isn't recognised becomes an `ASM` block with a note. It must not be guessed.
 
+## Copyright notice
+- The notice is `Copyright (C) 2026 Simon Round`. It is in `Directory.Build.props`, which the About windows, the command-line help and the file properties read, and in `LICENSE.txt` and the end of `README.md`. Change all three together.
+- The author's email address appears only in the About windows. `Popups.Contact()` builds it from pieces, with the `@` written as `\u0040`. Never put the address in plain text in any file. Some editing tools turn `\u0040` into a literal `@`, so check it after changing that file.
+
 ## Version
 Set once, in `Directory.Build.props`. The programs read it from there. `README.md` and `KNOWN_ISSUES.md` also mention it, and so does `COMMAND_COVERAGE.md`. A release tag must match it. Add an entry to `VERSION_HISTORY.md` for each version.
 
 ## Documentation
 - `README.md` is the user guide. It has one section for each Windows program, which comes first. The command-line programs are described in their own section at the end of the Windows program they belong to. Keep new text in that order.
-- Limits go in `KNOWN_ISSUES.md`. Differences from Spectrum BASIC go in `COMMAND_COVERAGE.md`, ideas in `ROADMAP.md`, and where each feature is and how it was checked in `docs/TRACEABILITY.md`.
+- What happens to existing machine code goes in `docs/MACHINE-CODE.md`, with a short version in the README. Limits go in `KNOWN_ISSUES.md`. Differences from Spectrum BASIC go in `COMMAND_COVERAGE.md`, ideas in `ROADMAP.md`, and where each feature is and how it was checked in `docs/TRACEABILITY.md`.
 - Each Windows program has its own help text (`HelpText` in its view model). Update it with the README.
 - Every command-line option has a row in the README saying where it is in the Windows program.
 

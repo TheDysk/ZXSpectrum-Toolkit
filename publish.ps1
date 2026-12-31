@@ -78,6 +78,9 @@ try {
         foreach ($d in 'README.md', 'LICENSE.txt', 'VERSION_HISTORY.md', 'KNOWN_ISSUES.md', 'COMMAND_COVERAGE.md', 'ROADMAP.md') { Copy-Item (Join-Path $root $d) $Output }
         New-Item (Join-Path $Output 'samples') -ItemType Directory | Out-Null
         Copy-Item (Join-Path $root 'samples/*.bas') (Join-Path $Output 'samples')
+        New-Item (Join-Path $Output 'samples/machine-code'), (Join-Path $Output 'docs') -ItemType Directory | Out-Null
+        Copy-Item (Join-Path $root 'samples/machine-code/*.bas') (Join-Path $Output 'samples/machine-code')
+        Copy-Item (Join-Path $root 'docs/MACHINE-CODE.md') (Join-Path $Output 'docs')
         foreach ($a in $apps) { if (-not (Test-Path (Join-Path $Output "$a.exe"))) { throw "$a.exe was not produced." } }
     }
     Test-NoRoms $Output

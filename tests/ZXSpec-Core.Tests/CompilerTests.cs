@@ -83,7 +83,7 @@ public class CompilerTests
     {
         int a = 23760; var asm = ZXSpec.Core.Cpu.Z80Assembler.Assemble($" ORG {a}\n LD HL,(tab)\n CALL sub\n JP out\ntab: DEFW 40\nsub: INC HL\n INC HL\n RET\nout: LD B,H\n LD C,L\n RET"); Assert.True(asm.Success); return "0 REM {0x" + Compat.ToHex(asm.Flatten().Data) + "}\n10 PRINT USR 23760\n20 PRINT USR (5+PEEK 23635+256*PEEK 23636)\n";
     }
-    [RomFact] public void RemCodeIsRelocated() { var r = Build(RemProgram()); Assert.Contains(r.Optimisations, o => o.Contains("relocated, 3 address")); var k = RunCompiled(r); RunUntilText(k, "OK"); Assert.StartsWith("42\n42", Text(k)); Same("5 CLS\n" + "10 PRINT 1"); var i = Interpret(RemProgram().Replace("0 REM", "0 REM")); _ = i; }
+    [RomFact] public void RemCodeIsRelocated() { var r = Build(RemProgram(), new() { PreserveRem = RemMode.Relocate }); Assert.Contains(r.Optimisations, o => o.Contains("relocated, 3 address")); var k = RunCompiled(r); RunUntilText(k, "OK"); Assert.StartsWith("42\n42", Text(k)); Same("5 CLS\n" + "10 PRINT 1"); var i = Interpret(RemProgram().Replace("0 REM", "0 REM")); _ = i; }
     [RomFact] public void RemCodeCanStayAtItsAddress() { foreach (var f in new[] { "tap", "sna" }) { var r = Build(RemProgram(), new() { PreserveRem = RemMode.KeepAddress, Format = f }); SpectrumMachine k; if (f == "tap") k = RunCompiled(r); else { var s = SnaFormat.Parse(r.Output!); Support.Roms.TryLoad(s); k = new(s); } RunUntilText(k, "42"); Assert.Contains("42\n42", Text(k)); Assert.Contains("CALL 23760", r.Asm); } }
     [RomTheory, InlineData("sna"), InlineData("z80"), InlineData("szx"), InlineData("tzx"), InlineData("wav")] public void OtherFormatsRun(string f)
     {

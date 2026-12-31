@@ -10,7 +10,7 @@ Three Windows tools for **Sinclair ZX Spectrum** programs, tapes, disks and snap
 
 The compiler and the decompiler also come as [command-line](#compiler-command-line-zxspec-c) [programs](#decompiler-command-line-zxspec-dc) for scripts and batch files. They do the same work with the same results.
 
-This is version 0.9.2, a pre-release. More changes and testing are planned before 1.0. See [Version history and known issues](#version-history-and-known-issues).
+This is version 0.9.3, a pre-release. More changes and testing are planned before 1.0. See [Version history and known issues](#version-history-and-known-issues).
 
 ## Download and run
 
@@ -61,7 +61,7 @@ All five programs share these settings. They are saved in `%APPDATA%\ZXSpecSuite
 - [Labels](#labels-instead-of-line-numbers) instead of line numbers, and [Z80 assembly](#assembly) inside the listing.
 - [Sprites, tiles and maps](#sprites-tiles-and-maps), drawn in the program or loaded from pictures.
 - Code and graphics in the [128K memory banks](#directives).
-- Machine code kept in a `REM` in line 0 or 1 still works after compiling.
+- [Existing machine code](#existing-machine-code) in `REM` lines, `DATA`, strings, the printer buffer or `CODE` blocks still works after compiling.
 
 ### Using the compiler
 
@@ -71,7 +71,7 @@ All five programs share these settings. They are saved in `%APPDATA%\ZXSpecSuite
 
 The status line shows the size of the program, and the **Memory** tab gives the details.
 
-You can also open a tape, disk or snapshot. The BASIC program in it is shown as a listing.
+You can also open a tape, disk or snapshot. The BASIC program in it is shown as a listing, and any files that follow it on a tape are kept for the new one.
 
 The listing is on the left. The result is on the right, in these tabs:
 
@@ -103,7 +103,7 @@ The **Build** menu also has:
 - **Start by itself after loading**: turn it off to load the program without running it. Type `RUN` to start it.
 - **Debug checks**: the program stops on overflow or a full stack and reports the BASIC line.
 - **Allow BREAK to stop loops**: compiled programs otherwise ignore BREAK, which suits games that use SPACE.
-- **Keep line 0/1 REM code at its address**: for machine code that only works where it was. Normally it is moved into the compiled program and the `USR` calls are changed to match.
+- **Keep machine code in REM lines at its address**: normally on. Turn it off to have the code moved into the compiled program (see [Existing machine code](#existing-machine-code)).
 
 **File → Save project** keeps the listing's settings in a `.zxproj` file, which the decompiler and the command-line programs can also open. **File → Export assembly** saves the Z80 source.
 
@@ -189,6 +189,10 @@ These go on their own line in the listing.
 | `#BASIC_ONLY` | Save as ordinary BASIC, not compiled |
 | `#BANK 3` ... `#BANK MAIN` | Puts what follows in a 128K memory bank: 0, 1, 3, 4, 6 or 7 |
 | `#INCBIN name,"file"` | Includes a file |
+| `#BLOCK name,address,"file"` | Puts a `CODE` file on the tape after the program. Without a file, hex bytes follow, up to `#END` |
+| `#BLOCKS "game.tap"` | Puts every file that follows the program on that tape on the new one |
+| `#RESERVE 50000,1000` | Keeps the compiled program out of that memory |
+| `#ADDRESS`, `#STORED_ORDER` | Where the lines of an old program were. Written for you when you open one |
 | `#SPRITE`, `#UDG`, `#MAP` | Graphics, see below |
 
 ### Sprites, tiles and maps
@@ -243,6 +247,30 @@ double: LD HL,(v_count)
 END ASM
 ```
 
+### Existing machine code
+
+Many BASIC programs have machine code in them. The compiler leaves it at the address it was written for, and keeps the compiled program out of its way.
+
+| Where the machine code is | What happens | Sample |
+|---|---|---|
+| One `REM` line at the start | Stays at its address, normally 23760. Plain, calculated and `PEEK`ed `USR` addresses all work | `1-one-rem-line` |
+| A `REM` with its own `CALL`s, jumps and address tables | The same. Nothing inside it is changed | `2-rem-with-addresses` |
+| Several `REM` lines | All stay in place, with the 6 bytes between them | `3-several-rem-lines` |
+| Hidden lines: line 0, or 10000 and above | Read, and kept where they were | `4-hidden-lines` |
+| `DATA` or hex text `POKE`d above `CLEAR` | The compiled program, its variables and its strings stay below the `CLEAR` address | `5-data-loader`, `6-hex-loader` |
+| A string found through `PEEK 23627` | The same sum finds the compiled string. It must be the first variable | `7-string` |
+| The printer buffer or the UDG area | Left alone. On 128K models the printer buffer belongs to the ROM, so you get a warning | `8-printer-buffer-and-udg` |
+| `CODE` blocks that the program loads | Copied to the new tape. The compiled program keeps out of their memory | `9-code-block` |
+
+`USR` gives the number in BC, from 0 to 65535, as in BASIC.
+
+- **Open the tape or snapshot itself**, not a typed listing. Bytes that a listing can't show are then kept, written as `{0x01D204C9}`.
+- **Add `CLEAR`** if the program `POKE`s code into memory without one. The compiler warns you and suggests the address.
+- **If there isn't room** below the `CLEAR` address, you get an error, not a program that crashes.
+- **Save a tape or a snapshot.** TR-DOS and Microdrive output can't keep `REM` code in place, because they move BASIC. A snapshot has no `CODE` blocks to load.
+
+The samples are in `samples\machine-code`. **[docs/MACHINE-CODE.md](docs/MACHINE-CODE.md)** explains each case in full, with the messages and what to do about them.
+
 ### Compiler command line (ZXSpec-C)
 
 `ZXSpec-C.exe` is the same compiler without the window, for scripts and batch files:
@@ -268,7 +296,7 @@ The input can also be a `.zxproj` project, or a tape, disk or snapshot with a BA
 | `--screen` | Loading screen: `.scr`, `.png` or `.bmp` | Build → Loading screen |
 | `--debug-checks` | Stop on overflow or a full stack and report line numbers | Build → Debug checks |
 | `--break` | Let BREAK stop loops | Build → Allow BREAK |
-| `--preserve-rem` | Machine code in the `REM` of line 0 or 1: `relocate` moves it, `keep-addr` leaves it where it was | Build → Keep line 0/1 REM code |
+| `--preserve-rem` | Machine code in `REM` lines: `keep-addr` leaves it where it was, and is the default. `relocate` moves it | Build → Keep machine code in REM lines |
 | `--basic-only` | Save as ordinary Spectrum BASIC (see [BASIC only](#basic-only)) | Output box |
 | `--no-autorun` | Load without starting | Build → Start by itself |
 | `--renumber 10,10` | Only write the listing with new line numbers: first, step | Tools → Renumber lines |
@@ -528,7 +556,7 @@ dotnet build ZXSpecSuite.sln
 dotnet test
 ```
 
-To publish a release on GitHub, push a tag such as `v0.9.2`. The workflow in `.github/workflows/release.yml` tests, builds and checks for ROMs, and attaches the zip.
+To publish a release on GitHub, push a tag such as `v0.9.3`. The workflow in `.github/workflows/release.yml` tests, builds and checks for ROMs, and attaches the zip.
 
 The two command-line programs also run on Linux and macOS with [Mono](https://www.mono-project.com/): `mono ZXSpec-C.exe game.bas`.
 
@@ -554,12 +582,14 @@ src/ZXSpec-Core         everything the five programs share
 src/Shared.Wpf          window parts the three Windows programs share
 tests/                  automated tests
 samples/                example listings
+samples/machine-code/   one example for each place machine code is kept
 publish.ps1             tests, builds and checks a release
 build-release.bat       runs publish.ps1
 VERSION_HISTORY.md      what changed in each version
 KNOWN_ISSUES.md         known problems and limits
 COMMAND_COVERAGE.md     every BASIC keyword and how it is handled
 ROADMAP.md              ideas for later versions
+docs/MACHINE-CODE.md    what happens to existing machine code
 docs/TRACEABILITY.md    each feature, where it is and how it was checked
 ```
 
@@ -577,6 +607,6 @@ ZX Spectrum and Sinclair are trademarks of their respective owners. This project
 
 ## Licence
 
-Copyright (c) 2026 TheDysk.
+Copyright (C) 2026 Simon Round.
 
 Released under the [MIT License](LICENSE.txt). The licence does not cover Spectrum ROMs, which are not included.

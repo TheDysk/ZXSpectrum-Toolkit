@@ -6,6 +6,33 @@ All five programs have the same version number.
 
 ---
 
+## 0.9.3 (31 December 2026)
+
+Machine code that is already in a BASIC program now keeps working, wherever it is. [docs/MACHINE-CODE.md](docs/MACHINE-CODE.md) covers every case.
+
+### Added
+
+- Machine code in any `REM` line stays at its original address: several lines together, line 0, hidden lines numbered 10000 and above, and lines further down the program.
+- `CLEAR` is obeyed. The program, its variables and its strings stay below the address, and `CLEAR` sets RAMTOP. A program that can't fit is an error.
+- `PEEK 23627` and `PEEK 23628` find machine code kept in a string.
+- `CODE` blocks that follow a program on its tape are copied to the new tape. New directives: `#BLOCK`, `#BLOCKS`, `#RESERVE`, `#ADDRESS` and `#STORED_ORDER`.
+- Warnings when a program `POKE`s or calls memory that it uses itself, or a 128K model's paging area.
+- Nine samples in `samples/machine-code`.
+
+### Changed
+
+- `REM` code is kept in place by default. Before, it was moved, which broke calculated addresses and address tables. Use `--preserve-rem relocate` or the **Build** menu for the old way.
+- Saving `REM` code to `.trd`, `.scl` or `.mdr` without moving it is an error, because those systems move BASIC.
+- A line numbered 16384 or more ends the program, as on a Spectrum.
+
+### Fixed
+
+- A compiled program that used `LOAD`, `SAVE` or `VERIFY` could crash when it finished.
+- After a loop such as `FOR a=60000 TO 60063: READ b: POKE a,b: NEXT a`, the loop variable was negative.
+- Snapshots no longer use the printer buffer when they start.
+
+---
+
 ## 0.9.2 (31 December 2026)
 
 Adds what the ZX81 BASIC Toolkit could do and this suite could not, leaving out what only makes sense on a ZX81.
@@ -42,6 +69,10 @@ Adds what the ZX81 BASIC Toolkit could do and this suite could not, leaving out 
 - **How it works** and **About** in the Help menu.
 - [COMMAND_COVERAGE.md](COMMAND_COVERAGE.md) and [ROADMAP.md](ROADMAP.md).
 - A GitHub workflow that tests, builds and publishes a release.
+
+### Changed
+
+- The copyright notice names Simon Round, and is in the About windows, the command-line help, the README and the licence.
 
 ### Fixed
 
