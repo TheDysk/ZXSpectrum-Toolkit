@@ -32,14 +32,6 @@
         <MenuItem Header="Build _as..." InputGestureText="Shift+F5" Command="{Binding BuildAsCommand}" />
         <MenuItem Header="Build and _run in emulator" InputGestureText="F6" Command="{Binding RunCommand}" />
         <MenuItem Header="_Preview here" InputGestureText="F7" Command="{Binding PreviewCommand}" />
-        <Separator />
-        <MenuItem Header="Loading _screen..." Command="{Binding ChooseScreenCommand}" />
-        <MenuItem Header="Remove loading screen" Command="{Binding ClearScreenCommand}" />
-        <Separator />
-        <MenuItem Header="_Start by itself after loading" IsCheckable="True" IsChecked="{Binding AutoStart}" />
-        <MenuItem Header="_Debug checks (overflow, stack, line numbers)" IsCheckable="True" IsChecked="{Binding DebugChecks}" />
-        <MenuItem Header="Allow B_REAK to stop loops" IsCheckable="True" IsChecked="{Binding BreakChecks}" />
-        <MenuItem Header="_Keep machine code in REM lines at its address" IsCheckable="True" IsChecked="{Binding KeepRem}" />
       </MenuItem>
       <MenuItem Header="_Tools">
         <MenuItem Header="_Renumber lines..." Command="{Binding RenumberCommand}" />
@@ -61,6 +53,17 @@
         <ComboBox ItemsSource="{Binding MathModes}" IsEnabled="{Binding IsCode}" SelectedItem="{Binding Math}" DisplayMemberPath="Name" Width="150" ToolTip="How numbers are stored" AutomationProperties.Name="Number handling" />
         <TextBlock Style="{StaticResource Field}" Text="Origin" />
         <TextBox IsEnabled="{Binding IsCode}" Text="{Binding Org, UpdateSourceTrigger=PropertyChanged}" Width="70" ToolTip="Address where the compiled code starts. Leave empty to let the compiler choose" AutomationProperties.Name="Origin address" />
+      </WrapPanel>
+    </Border>
+    <Border DockPanel.Dock="Top" Background="{StaticResource Card}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="10,5">
+      <WrapPanel>
+        <CheckBox Content="_Auto-start" IsChecked="{Binding AutoStart}" ToolTip="The program runs as soon as it has loaded from tape or disk. When off, type RUN to start it" />
+        <CheckBox Content="_Debug checks" IsChecked="{Binding DebugChecks}" IsEnabled="{Binding IsCode}" ToolTip="For testing: stop with an error report and the line number when a number is too big or GO SUBs are nested too deeply. Makes the program bigger and slower" ToolTipService.ShowOnDisabled="True" />
+        <CheckBox Content="Allow BREA_K" IsChecked="{Binding BreakAllowed}" IsEnabled="{Binding CanChooseBreak}" ToolTip="BREAK can stop the program. Debug checks always switches this on" ToolTipService.ShowOnDisabled="True" />
+        <CheckBox Content="Keep RE_M code" IsChecked="{Binding KeepRem}" IsEnabled="{Binding IsCode}" ToolTip="Machine code in REM lines stays at its original address. When off, it is moved into the compiled program" ToolTipService.ShowOnDisabled="True" Margin="0,0,24,0" />
+        <TextBlock Style="{StaticResource Field}" Text="Loading screen" />
+        <Button Content="{Binding ScreenName}" Command="{Binding ChooseScreenCommand}" ToolTip="Choose a picture to show while the program loads" AutomationProperties.Name="Choose loading screen" />
+        <Button Content="Remove" Command="{Binding ClearScreenCommand}" ToolTip="Use no loading screen" AutomationProperties.Name="Remove loading screen" />
       </WrapPanel>
     </Border>
     <StatusBar DockPanel.Dock="Bottom" Background="{StaticResource Header}" Foreground="White">
