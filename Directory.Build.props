@@ -1,0 +1,19 @@
+<Project>
+  <PropertyGroup>
+    <Version>0.9.1</Version>
+    <Product>ZX Spectrum Development &amp; Preservation Suite</Product>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <NoWarn>$(NoWarn);CS1591;CS1685</NoWarn>
+    <Copyright>Copyright (c) 2026 TheDysk. MIT License.</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="ZXSpec.Core" />
+    <Compile Include="$(MSBuildThisFileDirectory)src/ZXSpec-Core/Compat/ArrayRange.cs" Condition="'$(MSBuildProjectName)' != 'ZXSpec-Core'" LinkBase="Compat" />
+  </ItemGroup>
+</Project>
