@@ -59,21 +59,32 @@ public sealed class BasicRebuilder
             foreach (var f in c.Files.Where(f => f.Type == MediaFileType.Bytes && IsOurs(f.Data, f.Start)))
             {
                 var banks = new Dictionary<int, byte[]>(); var img = MemoryImage.From(d, HardwareProfile.Get(SpectrumModel.Spectrum128K)); foreach (var (s, n) in img.Loaded.Where(l => l.Start.Bank >= 0)) banks[s.Bank] = img.State.Banks[s.Bank][..n];
-                if (f.Start >= 0xC000) banks.Clear(); return Run(f.Data, f.Start, banks.Count > 0 ? banks : null, model, f.Name);
+                if (f.Start >= 0xC000) banks.Clear(); var notes = new List<string>(); var pr = c.Files.FirstOrDefault(x => x.Type == MediaFileType.Program); string extra = (pr == null ? "" : Rems(pr.Data)) + Blocks(c.Files.Skip(c.Files.IndexOf(f) + 1 + banks.Count), notes); var rb = Run(f.Data, f.Start, banks.Count > 0 ? banks : null, model, f.Name, extra); rb.Notes.AddRange(notes); return rb;
             }
             return null;
         }
         if (d.Snapshot is { } st)
         {
             // A snapshot does not say where the code ends, so take everything up to the variables it names.
-            for (int a = 0x5E00; a < 0xFF00; a++) { if (st.Read(a) != 0xD9 || st.Read(a + 1) != 0xE5) continue; int s = st.ReadWord(a + 5); if (s <= a || s > 0xFFF0) continue; var code = st.ReadRange(a, s - a); if (!IsOurs(code, a)) continue; Dictionary<int, byte[]>? banks = null; if (st.Profile.HasPort7FFD) { banks = new(); for (int b = 0; b < 8; b++) if (b is not (2 or 5) && st.Banks[b].Any(x => x != 0)) { int n = 0x4000; while (n > 0 && st.Banks[b][n - 1] == 0) n--; banks[b] = st.Banks[b][..n]; } } return Run(code, a, banks, model ?? st.Profile, ""); }
+            for (int a = 0x5E00; a < 0xFF00; a++) { if (st.Read(a) != 0xD9 || st.Read(a + 1) != 0xE5) continue; int s = st.ReadWord(a + 5); if (s <= a || s > 0xFFF0) continue; var code = st.ReadRange(a, s - a); if (!IsOurs(code, a)) continue; Dictionary<int, byte[]>? banks = null; if (st.Profile.HasPort7FFD) { banks = new(); for (int b = 0; b < 8; b++) if (b is not (2 or 5) && st.Banks[b].Any(x => x != 0)) { int n = 0x4000; while (n > 0 && st.Banks[b][n - 1] == 0) n--; banks[b] = st.Banks[b][..n]; } } return Run(code, a, banks, model ?? st.Profile, "", Rems(BasicCompiler.BasicFromSnapshot(st))); }
         }
         return null;
     }
 
-    public static RebuiltBasic Run(byte[] code, int org, IReadOnlyDictionary<int, byte[]>? banks = null, HardwareProfile? model = null, string name = "")
+    /// <summary>REM lines that the compiler kept beside its loader. They come first and are numbered 0, so that no GO TO can land on them.</summary>
+    static string Rems(byte[] program)
     {
-        var r = new BasicRebuilder(code, org, banks); r.Header(); r.Body(); var (text, count, bad) = r.Write(); var opt = new CompileOptions { Org = org, Format = "tap", Name = name.Length > 0 ? name : "program", ModelIsExplicit = true, DebugChecks = r._debug, BreakChecks = r._break };
+        var s = new StringBuilder(); int at = EmbeddedCode.Prog, n = 0; bool lead = true; foreach (var l in BasicTokenizer.Split(program, true)) { bool rem = l.Body.Length > 1 && l.Body[0] == 0xEA; if (!rem) lead = false; else if (l.Body.Skip(1).Any(b => b != 32)) { if (!lead) s.Append($"#ADDRESS {at + 5}\n"); s.Append($"0 REM {{0x{Compat.ToHex(l.Body[1..])}}}\n"); n++; } else lead = false; at += l.Body.Length + 5; } return n > 1 ? "#STORED_ORDER\n" + s : s.ToString();
+    }
+    /// <summary>Files after the program, which it loads when it runs.</summary>
+    static string Blocks(IEnumerable<MediaFile> files, List<string> notes)
+    {
+        var s = new StringBuilder(); foreach (var f in files) { if (f.Type != MediaFileType.Bytes) { notes.Add($"The tape also holds \"{f.Name.Trim()}\" ({f.TypeName}), which is not in this listing"); continue; } if (f.Data.Length <= 2048) { s.Append($"#BLOCK {f.Name.Trim().Replace(",", "")},{f.Start}\n"); for (int i = 0; i < f.Data.Length; i += 32) s.Append(Compat.ToHex(f.Data.Skip(i).Take(32).ToArray())).Append('\n'); s.Append("#END\n"); } else { s.Append($"#RESERVE {f.Start},{Math.Min(f.Data.Length, 65536 - f.Start)}\n"); notes.Add($"The program loads \"{f.Name.Trim()}\" ({f.Data.Length:N0} bytes at {f.Start}). Extract it and put it back with #BLOCK name,{f.Start},\"file\""); } } return s.ToString();
+    }
+
+    public static RebuiltBasic Run(byte[] code, int org, IReadOnlyDictionary<int, byte[]>? banks = null, HardwareProfile? model = null, string name = "", string extra = "")
+    {
+        var r = new BasicRebuilder(code, org, banks); r.Header(); r.Body(); var (text, count, bad) = r.Write(); text = extra + text; var opt = new CompileOptions { Org = org, Format = "tap", Name = name.Length > 0 ? name : "program", ModelIsExplicit = true, DebugChecks = r._debug, BreakChecks = r._break };
         // Compile it again with each way of handling numbers until the code matches.
         var models = (model != null ? new[] { model } : Array.Empty<HardwareProfile>()).Concat(HardwareProfile.All.Where(h => h.Id is "48k" or "128k" or "plus3" or "16k")).Where(h => r._banks.Count == 0 || h.HasPort7FFD).Select(h => h.Id).Distinct().ToList(); CompileOptions? best = null; string final = text; var notes = r._notes;
         bool Same(string t, CompileOptions o) { var x = BasicCompiler.Compile(t, o); return x.Success && x.Code.SequenceEqual(code) && x.Banks.All(b => r._banks.TryGetValue(b.Key, out var d) && b.Value.Take(d.Length).SequenceEqual(d) && b.Value.Skip(d.Length).All(z => z == 0)); }
@@ -122,7 +133,7 @@ public sealed class BasicRebuilder
         }
         _restart = _pc; bool runAt = false; if (M("21 ww E5")) { runAt = true; _main = _w[0]; _pc += 3; _restart1 = _pc; _pc++; } _heap = _bss + 2;
         if (Eat("21 ww 11 ww 01 ww 3600 EDB0")) _heap = _w[0] + _w[2] + 1; else if (Eat("21 ww 3600")) _heap = _w[0] + 1;
-        while (M("21 ww 22 ww") && _w[1] >= _bss && _w[1] < _heap && !(runAt == false && _w[0] != _heap && !Reads(_w[1]))) { if (_w[0] != _heap) { _dataStart = _w[0]; _dataPtr = _w[1]; } _pc += 6; }
+        var once = new HashSet<int>(); while (M("21 ww 22 ww") && !once.Contains(_w[1]) && _w[1] >= _bss && _w[1] < _heap && !(runAt == false && _w[0] != _heap && !Reads(_w[1]))) { if (_w[0] != _heap) { _dataStart = _w[0]; _dataPtr = _w[1]; } once.Add(_w[1]); _pc += 6; }
         if (runAt) Eat("C9"); _main = _pc; _start = _pc;
         // The end of the program restores the registers and returns to BASIC.
         for (int a = _main; a < _end; a++) if (M("ED7B ww D9 E1 D9 FD21 3A5C FB 010000 C9", a) && _w[0] == _bss) { _bodyEnd = a; break; } if (_bodyEnd == 0) throw new MediaFormatException("The end of the program was not found."); _tailStart = _bodyEnd + 15;
@@ -200,6 +211,8 @@ public sealed class BasicRebuilder
         if (NeverAnd(out int nv)) { _pc += 3; while (_pc < nv - 3) if (!Expression()) throw new Unknown("AND"); _hl = Bin("AND", Clean(Need(_hl)), N(0)); _pc = nv + 3; return true; }
         if (AlwaysAnd()) { _hl = Bin("AND", Clean(Need(_hl)), N(1)); _pc += 6; return true; }
         if (M("C3 ww 21 0000") && _tests.Count > 0 && _w[0] == _pc + 6 && _tests.Any(t => t.Target == _pc + 3)) { var c = Combine(_pc + 3); _hl = Bin("AND", Clean(Need(_hl)), c); _pc += 6; return true; }
+        // Looking up VARS, which the compiler answers with the address of the first string.
+        foreach (var (lo, hi) in new[] { ("2A ww 2B 2B 2B 2600", "2A ww 2B 2B 2B 6C 2600"), ("21 ww 2600", "21 ww 6C 2600") }) { if (Eat(lo)) { _hl = new FuncExpr("PEEK", N(23627)); return true; } if (Eat(hi)) { _hl = new FuncExpr("PEEK", N(23628)); return true; } }
         if (Eat("2A ww 7C B5 2806 2A ww 6E 2600")) { _hl = new FuncExpr("CODE", Var(_w[1], '$')); return true; }
         if (M("3A ww 6F 2600")) { int a = _w[0]; _pc += _len; _hl = InBss(a) ? Var(a, 'b') : new FuncExpr("PEEK", N(a)); return true; }
         if (M("3A ww 5F 1600") && InBss(_w[0])) { _de = Var(_w[0], 'b'); _deImm = false; _pc += _len; return true; }
@@ -237,7 +250,7 @@ public sealed class BasicRebuilder
         if (Eat("53 5D CD {attr}")) { _hl = new PairExpr("ATTR", Clean(PoppedDe()), Clean(Need(_hl))); return true; } if (Eat("45 4B CD {point}")) { _hl = new PairExpr("POINT", Clean(PoppedDe()), Clean(Need(_hl))); return true; }
         if (M("11 ww") ) { _de = N(_w[0]); _deImm = true; _pc += 3; return true; } if (M("01 0000 CD B22A")) { _f.Push(new StrExpr(Array.Empty<byte>())); _pc += _len; return true; }
         if (M("01 ww CD B22A") || M("CD B22A")) { bool imm = _w.Count > 0; int n = imm ? _w[0] : 0; _pc += _len; _f.Push(StringAt(Need(_de), imm ? n : null)); return true; }
-        if (M("21 ww") && !M("21 ww CD {popf}") && !M("21 ww CD {lets}") && !M("21 ww 36") && !M("21 ww 22 ww") && !M("21 ww C5") && !M("21 ww 11 ww 01 ww EDB0") && !M("21 ww 11 ww CD {map}") && !M("21 ww 3E bb CD {sprite}") && !M("21 ww CD {play}") || M("21 ww 22 ww") && InBss(_w[1]) && _w[1] != _dataPtr) { _hl = N(_w[0]); _pc += 3; return true; }
+        if (M("21 ww") && !M("21 ww CD {popf}") && !M("21 ww CD {lets}") && !M("21 ww 36") && (!M("21 ww 22 ww") || M("21 ww 22 B25C")) && !M("21 ww C5") && !M("21 ww 11 ww 01 ww EDB0") && !M("21 ww 11 ww CD {map}") && !M("21 ww 3E bb CD {sprite}") && !M("21 ww CD {play}") || M("21 ww 22 ww") && InBss(_w[1]) && _w[1] != _dataPtr) { _hl = N(_w[0]); _pc += 3; return true; }
         // ---- the calculator ----
         if (Eat("CD {pushi}")) { _f.Push(Clean(Signed(Need(_hl)))); return true; } if (Eat("44 4D CD 2B2D")) { _f.Push(Clean(Word(Need(_hl)))); return true; } if (Eat("CD {rnd}")) { _f.Push(new RndExpr()); return true; } if (Eat("CD {inkey}")) { _f.Push(new InkeyExpr(null)); return true; }
         if (Eat("CD {popi}") || Eat("CD {popw}")) { _hl = PopF(); return true; } if (Eat("CD 8025")) { var b = PopF(); _f.Push(new PairExpr("ATTR", PopF(), b)); return true; } if (Eat("CD CB22")) { var b = PopF(); _f.Push(new PairExpr("POINT", PopF(), b)); return true; } if (Eat("CD 3525")) { var b = PopF(); _f.Push(new PairExpr("SCREEN$", PopF(), b)); return true; }
@@ -350,6 +363,7 @@ public sealed class BasicRebuilder
         if (_tests.Count > 0 && LoopEnd(_tests[^1])) return true; if (M("22 ww") && FunctionCall()) return true;
         if (Eat("CD BF16")) { _ended = true; if (_tests.Count > 0) { Flush(); return true; } ClosePrint(); return true; }
         if (M("E5 CD {brk} E1")) { _break = _before = true; _pc += _len; return true; } if (Eat("CD {brk}")) { _break = _before = true; return true; } if (Eat("CD {stk}")) { _debug = _before = true; return true; }
+        if (Eat("2A 745C E5")) { _before = true; return true; } if (Eat("E1 22 745C")) return true; if (M("22 B25C ED7B ww 21 ww C3 ww CD 6B0D")) { _clear = Clean(Word(Need(_hl))); _pc += 3; _before = true; return true; }
         if (M("21 ww 22 455C")) { _debug = _before = true; _pc += 6; at = s0; _lineNumbers[at] = _w[0]; _targets.Add(at); return true; }
         // ---- PRINT, LPRINT and INPUT ----
         if (Eat("CD {prt}")) { var st = Need(_a); bool std = Is(st, 2) || Is(st, 3); Flush(); ClosePrint(); _print = new(); _printEnd = false; if (!std) { _print.Add(new("#", st)); _print.Add(new(";")); } Track(new IrStmt(s0, new PrintStmt(Is(st, 3) ? 3 : 2, _print))); return true; }
@@ -380,7 +394,7 @@ public sealed class BasicRebuilder
         if (M("44 4D 2A ww 7C B5 28 08")) return false;
         // ---- jumps ----
         if (M("CA ww") || M("DA ww")) return false; if (M("ED7B ww CD 6B0D C3 ww") && _w[0] == _bss && _w[1] == _restart) { _pc += _len; Add(s0, new RunStmt((JumpTarget?)null)); return true; } if (M("ED7B ww CD 6B0D 21 ww C3 ww") && _w[2] == _restart1) { int t = _w[1]; _pc += _len; Add(new IrJump(s0, "RUN", t)); _targets.Add(t); return true; }
-        if (M("ED7B ww 21 ww C3 ww CD 6B0D") && _w[2] == _restart1) { _pc += _len; Add(s0, new SimpleStmt("CLEAR", new())); return true; }
+        if (M("ED7B ww 21 ww C3 ww CD 6B0D") && _w[2] == _restart1) { _pc += _len; Add(s0, new SimpleStmt("CLEAR", _clear == null ? new() : new() { _clear })); _clear = null; return true; }
         if (Eat("C3 {goto}")) { Add(s0, new GotoStmt(new(Clean(Need(_hl)), null))); return true; } if (Eat("CD {goto}")) { Add(s0, new GosubStmt(new(Clean(Need(_hl)), null))); return true; }
         if (Eat("C3 B711")) { Add(s0, new SimpleStmt("NEW", new())); return true; } if (idle && !NeverAnd(out _) && !AlwaysAnd() && M("C3 ww") && InCode(_w[0]) && !(M("C3 ww 21 0100 C3 ww") && _w[0] == _pc + 9) && !(M("C3 ww 21 0000") && _w[0] == _pc + 6 && _tests.Any(t => t.Target == _pc + 3))) { int t = _w[0]; if (!InCode(t)) return false; _pc += 3; Add(new IrJump(s0, "GO TO", t)); _targets.Add(t); return true; }
         if (idle && M("CD ww") && _w[0] >= _main && _w[0] <= _bodyEnd) { int t = _w[0]; _pc += 3; Add(new IrJump(s0, "GO SUB", t)); _targets.Add(t); return true; } if (idle && Eat("C9")) { Add(s0, new SimpleStmt("RETURN", new())); return true; }
@@ -407,7 +421,7 @@ public sealed class BasicRebuilder
         if (M("18 02 CF 11")) { _pc += 4; return true; }
         return false;
     }
-    bool _fresh = true, _ended, _before; int _added, _begin, _bank = -1, _tape = -1; Expr? _pairX, _pairY; List<PrintItem>? _gfx; int _gfxPc; static readonly string[] Colours = { "INK", "PAPER", "FLASH", "BRIGHT", "INVERSE", "OVER" }; int Key(int a) => _bank >= 0 && a >= 0xC000 ? a | _bank + 1 << 16 : a;
+    bool _fresh = true, _ended, _before; Expr? _clear; int _added, _begin, _bank = -1, _tape = -1; Expr? _pairX, _pairY; List<PrintItem>? _gfx; int _gfxPc; static readonly string[] Colours = { "INK", "PAPER", "FLASH", "BRIGHT", "INVERSE", "OVER" }; int Key(int a) => _bank >= 0 && a >= 0xC000 ? a | _bank + 1 << 16 : a;
     bool FnAhead() { int p = _pc; while (M("21 ww CD {popf}", p) || M("21 ww CD {pops}", p) || M("E1 22 ww", p)) p += _len; return M("CD ww", p) && _w[0] >= _tailStart && InCode(_w[0]) && !_rt.ContainsValue(_w[0]) && !(_f.Count + _st.Count == 0) && p > _pc; }
     /// <summary>Is the value being READ a string? The store that follows tells.</summary>
     bool StringNext() => M("21 ww CD {lets}") || M("C1 E1 CD {put}");
@@ -475,7 +489,7 @@ public sealed class BasicRebuilder
         for (int i = 0; i < _ir.Count; i++)
         {
             if (_ir[i] is IrStore { Value: NumExpr n } s && i + 1 < _ir.Count && i > 0 && _ir[i - 1] is IrFor && ((int)n.Value & 0xFFFF) == s.Pc + 6) { _ir.RemoveAt(i--); _vars.Remove(s.Addr); continue; }
-            if (_ir[i] is IrBlock b && i + 2 < _ir.Count) { var x = _ir[i + 1] switch { IrStore a => a.Addr, IrStmt { S: LetStmt { Target: VarExpr v } } => Addr(v.Name), _ => 0 }; if (x == 0 || _ir[i + 2] is not IrStore { Value: NumExpr last } it) continue; int end = (int)last.Value - 1, from = end - b.Count + 1; var bas = b.Base; if (from != 0 && bas is BinExpr { Op: "+", B: NumExpr k } p && k.Value == from) bas = p.A; else if (from != 0 && bas is NumExpr bn) bas = N((int)bn.Value - from); var v2 = new VarExpr(V(it.Addr)); var y = new VarExpr(V(x)); _ir.RemoveRange(i, 3); _ir.InsertRange(i, new Ir[] { new IrFor(b.Pc, v2.Name, N(from), N(end), null), new IrStmt(b.Pc + 1, new ReadStmt(new() { y })), new IrStmt(b.Pc + 2, new SimpleStmt("POKE", new() { Bin("+", bas, v2), y })), new IrStmt(b.Pc + 3, new NextStmt(v2.Name)) }); i += 3; }
+            if (_ir[i] is IrBlock b && i + 2 < _ir.Count) { var x = _ir[i + 1] switch { IrStore a => a.Addr, IrStmt { S: LetStmt { Target: VarExpr v } } => Addr(v.Name), _ => 0 }; if (x == 0 || _ir[i + 2] is not IrStore { Value: NumExpr last } it) continue; int end = (int)last.Value - 1, from = end - b.Count + 1; var bas = b.Base; if (from != 0 && bas is BinExpr { Op: "+" or "-", B: NumExpr k } p && (((p.Op == "-" ? -(int)k.Value : (int)k.Value) ^ from) & 0xFFFF) == 0) bas = p.A; else if (from != 0 && bas is NumExpr bn) bas = N((short)((int)bn.Value - from)); var v2 = new VarExpr(V(it.Addr)); var y = new VarExpr(V(x)); _ir.RemoveRange(i, 3); _ir.InsertRange(i, new Ir[] { new IrFor(b.Pc, v2.Name, N(from), N(end), null), new IrStmt(b.Pc + 1, new ReadStmt(new() { y })), new IrStmt(b.Pc + 2, new SimpleStmt("POKE", new() { Is(bas, 0) ? v2 : Bin("+", bas, v2), y })), new IrStmt(b.Pc + 3, new NextStmt(v2.Name)) }); i += 3; }
         }
     }
     static bool Mentions(Expr e, int v) { bool hit = false; TypeInference.Walk(e, x => { if (x is VarExpr q && q.Name == V(v)) hit = true; }); return hit; }

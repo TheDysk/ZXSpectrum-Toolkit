@@ -1,3 +1,4 @@
+using ZXSpec.Core.Formats;
 using System.Text;
 using ZXSpec.Core.Basic;
 using ZXSpec.Core.Graphics;
@@ -43,20 +44,26 @@ public sealed class BasicParser
     // ---- program structure ----
     public ParsedProgram Parse(string text)
     {
-        var src = text.Replace("\r", "").Split('\n'); int last = 0; bool numbered = false; int addr = 23755; bool lead = true;
+        var src = text.Replace("\r", "").Split('\n'); int last = 0; bool numbered = false, ended = false; int addr = EmbeddedCode.Prog; bool lead = true;
         for (int i = 0; i < src.Length; i++)
         {
             _src = i + 1; _line = -1; var s = src[i].Trim(); if (s.Length == 0) continue;
             try
             {
-                if (s[0] == '#') { Directive(s, src, ref i); continue; }
+                if (s[0] == '#') { Directive(s, src, ref i); if (_address is int fixedAt) { addr = fixedAt - 5; lead = false; _address = null; } continue; }
                 if (s.StartsWith("//") || s[0] == '\'') continue;
                 int k = 0; while (k < s.Length && char.IsDigit(s[k])) k++; var ln = new SourceLine { Src = _src };
-                if (k > 0) { ln.Number = int.Parse(s[..Math.Min(k, 6)]); ln.Numbered = true; if (ln.Number > 9999) throw Err($"Line number {s[..k]} is too big"); if (numbered && ln.Number <= last) throw Err($"Line {ln.Number} is out of order"); last = ln.Number; numbered = true; s = s[k..].Trim(); } else ln.Number = last;
+                if (k > 0) { ln.Number = int.Parse(s[..Math.Min(k, 6)]); ln.Numbered = true; if (ln.Number > 65535) throw Err($"Line number {s[..k]} is too big"); if (numbered && ln.Number <= last && !_stored) throw Err($"Line {ln.Number} is out of order"); last = ln.Number; numbered = true; s = s[k..].Trim(); } else ln.Number = last;
                 _line = ln.Numbered ? ln.Number : -1;
                 if (s.StartsWith('@')) { int e = 1; while (e < s.Length && (char.IsLetterOrDigit(s[e]) || s[e] == '_')) e++; ln.Label = s[1..e].ToLowerInvariant(); if (ln.Label.Length == 0) throw Err("Empty label name"); s = s[e..].TrimStart(':', ' '); }
                 if (s.Equals("ASM", StringComparison.OrdinalIgnoreCase)) { var al = new List<string>(); int first = i + 2; while (true) { if (++i >= src.Length) throw Err("ASM without END ASM"); var e = src[i].Trim(); int q = 0; while (q < e.Length && char.IsDigit(e[q])) q++; if (e[q..].Trim().Equals("END ASM", StringComparison.OrdinalIgnoreCase)) break; al.Add(src[i]); } if (_bank >= 0) _prog.BankAsm.Add((_bank, al, first)); else { ln.Stmts.Add(new AsmStmt(al, first) { Src = _src, Line = _line }); _prog.Lines.Add(ln); } lead = false; continue; }
-                if (s.Length > 0) { _t = Lex(s, out var rem); _p = 0; if (lead && rem != null && ln.Numbered && _t.Count == 2) _prog.LeadingRems.Add((ln.Number, addr + 5, rem)); else lead = false; if (lead) addr += 6 + rem!.Length; Statements(ln, rem); }
+                if (s.Length > 0)
+                {
+                    _t = Lex(s, out var rem); _p = 0; bool only = rem != null && ln.Numbered && _t.Count == 2; if (!only) lead = false; if (only) _prog.Rems.Add(new(ln.Number, addr + 5, rem!, lead, _src));
+                    // The ROM stops at a line number of 16384 or more, so what follows is never run.
+                    if (ln.Number >= EmbeddedCode.EndOfProgram && !ended) { ended = true; _prog.Diagnostics.Add(new(false, _src, _line, $"A Spectrum takes line {ln.Number} as the end of the program, so nothing from here on is run")); }
+                    if (only) addr += 6 + rem!.Length; else try { addr += 5 + BasicTokenizer.TokenizeLine(s).Length; } catch (FormatException) { } if (ended) continue; if (ln.Number > 9999 && !only) _prog.Diagnostics.Add(new(false, _src, _line, $"Line {ln.Number} cannot be edited or listed properly on a Spectrum")); Statements(ln, rem);
+                }
                 _prog.Lines.Add(ln);
             }
             catch (CompileException e) { _prog.Diagnostics.Add(new(true, e.SourceLine, _line, e.Message)); }
@@ -197,14 +204,21 @@ public sealed class BasicParser
     int IntArg(string s) { s = s.Trim(); if (s.StartsWith('$')) return Convert.ToInt32(s[1..], 16); return int.TryParse(s, out int v) ? v : throw Err($"'{s}' is not a whole number"); }
     byte[] Load(string f) => _files == null ? throw Err("Files cannot be included here") : _files(f.Trim().Trim('"'));
     static List<string> Args(string s) { var l = new List<string>(); int st = 0; bool q = false; for (int i = 0; i <= s.Length; i++) { if (i < s.Length && s[i] == '"') q = !q; if (i == s.Length || s[i] == ',' && !q) { var a = s[st..i].Trim(); if (a.Length > 0) l.Add(a); st = i + 1; } } return l; }
+    int? _address; bool _stored;
+    static byte[] Hex(IEnumerable<string> l) { var t = string.Concat(l.Select(x => { int c = x.IndexOf(';'); return c < 0 ? x : x[..c]; })).Replace(" ", "").Replace(",", "").Replace("$", ""); if (t.Length % 2 != 0 || t.Any(c => !Uri.IsHexDigit(c))) throw new FormatException("#BLOCK needs pairs of hex digits, such as 01 D2 04 C9"); return Compat.FromHex(t); }
+    int AddressArg(string t) { int v = IntArg(t); return v is >= 0 and <= 65535 ? v : throw Err($"{v} is not an address"); }
     void Directive(string s, string[] src, ref int i)
     {
-        int e = 1; while (e < s.Length && char.IsLetter(s[e])) e++; string d = s[1..e].ToUpperInvariant(), rest = s[e..].Trim(); if (d.Length == 0) return; var a = Args(rest);
+        int e = 1; while (e < s.Length && (char.IsLetter(s[e]) || s[e] == '_')) e++; string d = s[1..e].ToUpperInvariant(), rest = s[e..].Trim(); if (d.Length == 0) return; var a = Args(rest);
         List<string> Body(ref int k) { var l = new List<string>(); while (true) { if (++k >= src.Length) throw Err($"#{d} without #END"); var t = src[k].Trim(); if (t.StartsWith("#END", StringComparison.OrdinalIgnoreCase) || t.Equals("END " + d, StringComparison.OrdinalIgnoreCase)) return l; if (t.Length > 0 && !t.StartsWith("//")) l.Add(t); } }
         string Name() => a.Count > 0 ? a[0].TrimStart('@').ToLowerInvariant() : throw Err($"#{d} needs a name"); void Add(Asset x) { x.Bank = _bank; x.Src = _src; if (_prog.Assets.Any(y => y.Name == x.Name && y.Kind != "FONT")) throw Err($"'{x.Name}' is already defined"); _prog.Assets.Add(x); }
         switch (d)
         {
-            case "ORG": _prog.Org = IntArg(rest); return; case "MODEL": _prog.Model = rest; return; case "BASIC_ONLY": return; case "BREAK": _prog.Break = !rest.Equals("OFF", StringComparison.OrdinalIgnoreCase); return; case "SCREEN": _prog.Screen = ToScreen(Load(rest)); return;
+            case "ORG": _prog.Org = IntArg(rest); return; case "MODEL": _prog.Model = rest; return; case "BASIC_ONLY": return; case "STORED_ORDER": _stored = true; return; case "ADDRESS": _address = AddressArg(rest); return;
+            case "RESERVE": { if (a.Count != 2) throw Err("Use #RESERVE address,length"); int at = AddressArg(a[0]), n = IntArg(a[1]); if (n < 1) throw Err("The length must be 1 or more"); _prog.Reserved.Add(new(at, Math.Min(65536, at + n), $"#RESERVE {at},{n}")); return; }
+            case "BLOCKS": { var f = rest.Trim('"'); var m = MediaIO.Parse(Load(rest), MediaIO.ExtensionOf(f), f); if (m.Container == null) throw Err("#BLOCKS needs a tape or disk"); _prog.Blocks.AddRange(BasicCompiler.Following(m.Container)); return; }
+            case "BLOCK": { if (a.Count < 2) throw Err("Use #BLOCK name,address"); var nm = a[0].Trim('"'); if (nm.Length > 10) throw Err("Tape names have up to 10 characters"); int at = AddressArg(a[1]); var d2 = a.Count > 2 ? Load(a[2]) : Hex(Body(ref i)); if (d2.Length == 0) throw Err("#BLOCK is empty"); if (at + d2.Length > 65536) throw Err($"{d2.Length} bytes at {at} run past the end of memory"); _prog.Blocks.Add(MediaFile.Code(nm, at, d2)); return; }
+             case "BREAK": _prog.Break = !rest.Equals("OFF", StringComparison.OrdinalIgnoreCase); return; case "SCREEN": _prog.Screen = ToScreen(Load(rest)); return;
             case "INT": case "INTEGER": case "BYTE": case "FLOAT": { var ty = d == "INTEGER" ? "INT" : d; foreach (var v in a) if (v.Equals("ALL", StringComparison.OrdinalIgnoreCase)) _prog.AllType = ty; else _prog.Types[v.TrimEnd('(', ')').ToLowerInvariant()] = ty; return; }
             case "BANK": _bank = rest.Equals("MAIN", StringComparison.OrdinalIgnoreCase) || rest.Length == 0 ? -1 : IntArg(rest); if (_bank > 7 || _bank is 2 or 5) throw Err("Use banks 0, 1, 3, 4, 6 or 7: banks 2 and 5 are always in main memory"); return;
             case "INCBIN": if (a.Count < 2) throw Err("Use #INCBIN name,\"file\""); Add(new Asset { Kind = "BIN", Name = Name(), Data = Load(a[1]) }); return;

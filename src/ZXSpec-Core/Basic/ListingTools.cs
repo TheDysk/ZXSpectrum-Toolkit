@@ -26,12 +26,15 @@ public static class ListingTools
             if (block) { if (s.Equals("#END", StringComparison.OrdinalIgnoreCase)) block = false; continue; }
             if (asm) { ln.IsAsm = true; if (Regex.IsMatch(s, @"^\d*\s*END ASM$", RegexOptions.IgnoreCase)) asm = false; continue; }
             if (s.Length == 0 || s[0] == '\'' || s.StartsWith("//")) continue;
-            if (s[0] == '#') { block = BlockDirectives.Any(b => s.StartsWith(b, StringComparison.OrdinalIgnoreCase)) && !s.Contains('"'); continue; }
+            if (s[0] == '#') { block = BlockDirectives.Any(b => s.StartsWith(b, StringComparison.OrdinalIgnoreCase)) && !s.Contains('"') || Regex.IsMatch(s, @"^#BLOCK\s+[^,]+,[^,]+$", RegexOptions.IgnoreCase); continue; }
             var m = Regex.Match(s, @"^(\d*)\s*(?:@([A-Za-z0-9_]+)\s*:?\s*)?(.*)$"); ln.IsCode = true; if (m.Groups[1].Length > 0) ln.Number = m.Groups[1].Length > 5 ? 99999 : int.Parse(m.Groups[1].Value); if (m.Groups[2].Success) ln.Label = m.Groups[2].Value.ToLowerInvariant(); ln.Body = m.Groups[3].Value;
             if (ln.Body.Equals("ASM", StringComparison.OrdinalIgnoreCase)) { asm = true; ln.IsAsm = true; }
         }
         return r;
     }
+
+    /// <summary>A REM line with a number that cannot be typed, used to hide machine code.</summary>
+    static bool Hidden(Line l) => l.Number > 9999 && l.Body.StartsWith("REM", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Gives every line a number and replaces @labels with the numbers. Lines that already have a number keep it.</summary>
     public static ListingResult ToLineNumbers(string text) { var p = new List<ListingProblem>(); var l = Number(text, p); return new(p.Any(x => x.IsError) ? text : Join(l), p); }
@@ -49,9 +52,9 @@ public static class ListingTools
         if (waiting.Count > 0) { var end = waiting[0].Item2; end.Body = "REM end"; foreach (var (n, _) in waiting) owner[n] = end; foreach (var (n, w) in waiting) labels[n] = w; }
         var lines = code.Where(l => !(l.Label != null && l.Body.Length == 0 && l.Number == null)).ToList();
         // Explicit numbers are fixed points. Lines between two of them go up in tens, or evenly when tens do not fit.
-        int prev = 0; for (int i = 0; i < lines.Count;)
+        bool stored = all.Any(l => l.Raw.Trim().Equals("#STORED_ORDER", StringComparison.OrdinalIgnoreCase)); int prev = 0; for (int i = 0; i < lines.Count;)
         {
-            if (lines[i].Number is int n) { if (n > 9999) Bad(lines[i], "Line numbers go up to 9999"); else if (n <= prev && i > 0) Bad(lines[i], $"Line {n} is out of order"); lines[i].NewNumber = prev = n; i++; continue; }
+            if (lines[i].Number is int n) { if (n > 65535 || n > 9999 && !Hidden(lines[i])) Bad(lines[i], "Line numbers go up to 9999, apart from hidden REM lines"); else if (n <= prev && i > 0 && !stored) Bad(lines[i], $"Line {n} is out of order"); lines[i].NewNumber = prev = n; i++; continue; }
             int e = i; while (e < lines.Count && lines[e].Number == null) e++; int count = e - i, limit = e < lines.Count ? lines[e].Number!.Value : 10000, step = 10; if (prev + count * 10 >= limit) step = (limit - prev) / (count + 1);
             if (step < 1) { Bad(lines[i], $"There is no room to number {count} line(s) between {prev} and {limit}"); step = 1; } for (; i < e; i++) lines[i].NewNumber = prev += step;
         }
@@ -70,7 +73,7 @@ public static class ListingTools
     public static ListingResult Renumber(string text, int first = 10, int step = 10)
     {
         if (first is < 1 or > 9999 || step is < 1 or > 9999) throw new ArgumentException("The first line and the step must be from 1 to 9999."); var p = new List<ListingProblem>(); var all = Number(text, p); if (p.Any(x => x.IsError)) return new(text, p);
-        var code = all.Where(l => l.IsCode).ToList(); if (first + (code.Count - 1L) * step > 9999) throw new ArgumentException($"{code.Count} lines do not fit below 9999 with a step of {step}. Use a smaller step."); var map = new SortedDictionary<int, int>(); for (int i = 0; i < code.Count; i++) map[code[i].Number!.Value] = first + i * step; int end = Math.Min(9999, first + code.Count * step);
+        var code = all.Where(l => l.IsCode && !Hidden(l)).ToList(); if (first + (code.Count - 1L) * step > 9999) throw new ArgumentException($"{code.Count} lines do not fit below 9999 with a step of {step}. Use a smaller step."); var map = new SortedDictionary<int, int>(); for (int i = 0; i < code.Count; i++) map[code[i].Number!.Value] = first + i * step; int end = Math.Min(9999, first + code.Count * step);
         foreach (var l in code)
         {
             int at = l.Number!.Value; if (!l.IsAsm) l.Body = Scan(l.Body, (b, i) =>

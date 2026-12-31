@@ -12,9 +12,10 @@ public sealed class CodeGenerator
     readonly List<string> _code = new(), _tail = new(), _data = new(); readonly List<(string Label, int Size)> _bss = new(); readonly Dictionary<string, string> _strings = new(), _floats = new(); readonly Dictionary<string, ArrayInfo> _arrays = new(); readonly Dictionary<string, DefFnStmt> _fns = new(); readonly HashSet<string> _vars = new();
     readonly List<(int Addr, int Len, string Label)> _rems = new(); List<string> _out; int _lbl, _src, _bas; bool _workspace, _general, _bytes, _usesData, _lineTab, _dataTab; List<(int Line, string? Label, DataStmt D, SourceLine L)> _dataLines = new(); readonly Dictionary<string, byte[]> _constStr = new();
     public List<string> Optimisations { get; } = new();
-    public int HeapEnd { get; private set; }
+    public int HeapEnd { get; private set; } /// <summary>The user chose a start address above CLEAR.</summary>
+    public bool IgnoreClear { get; init; }
 
-    public CodeGenerator(ParsedProgram p, CompileOptions o, HardwareProfile hw, List<Diagnostic> diag) { _p = p; _o = o; _hw = hw; _diag = diag; _out = _code; }
+    public CodeGenerator(ParsedProgram p, CompileOptions o, HardwareProfile hw, List<Diagnostic> diag) { _p = p; _o = o; _hw = hw; _diag = diag; _out = _code; _embed = new(p); }
     void E(string s) => _out.Add(" " + s); void L(string s) => _out.Add(s + ":"); string New(string p = "z") => $"{p}{++_lbl}"; CompileException Err(string m) => new(m, _src); void Warn(string m) => _diag.Add(new(false, _src, _bas, m));
     bool Safe => _o.DebugChecks;
 
@@ -29,7 +30,7 @@ public sealed class CodeGenerator
     {
         foreach (var l in _p.Lines) foreach (var s in l.Stmts) if (s is DefFnStmt d) _fns.TryAdd(d.Name, d);
         _ti = new TypeInference(_p, mode, _fns); _ti.Run(); CollectArrays(); CollectData(); CollectConstStrings(); HeapEnd = _p.Assets.Any(a => a.Bank >= 0) || _p.BankAsm.Count > 0 || UsesPaging() ? 0xC000 : _hw.UdgBase; var labels = new Dictionary<string, int>(); for (int i = 0; i < _p.Lines.Count; i++) if (_p.Lines[i].Label is { } lb && !labels.TryAdd(lb, i)) { _src = _p.Lines[i].Src; throw Err($"Label @{lb} is used twice"); } _labels = labels;
-        PlaceRems(); if (_o.PreserveRem == RemMode.KeepAddress && _p.LeadingRems.Count > 0 && _o.Format is "sna" or "z80") { }
+        PlaceRems(); foreach (var ob in _embed.Obstacles) if (ob.End > org && !(IgnoreClear && ob.IsClear)) HeapEnd = Math.Min(HeapEnd, Math.Max(ob.Start, org));
         for (int i = 0; i < _p.Lines.Count; i++)
         {
             var ln = _p.Lines[i]; _src = ln.Src; _bas = ln.Numbered ? ln.Number : -1; _line = i; L($"L{i}"); if (Safe && ln.Numbered && ln.Stmts.Count > 0 && ln.Stmts[0] is not (DataStmt or RemStmt or DefFnStmt)) { E($"LD HL,{ln.Number}"); E("LD ($5C45),HL"); }
@@ -58,18 +59,25 @@ public sealed class CodeGenerator
     }
 
     // ------------------------------------------------------------------ embedded REM machine code
+    readonly List<RemLine> _kept = new(); readonly EmbeddedCode _embed; public IReadOnlyList<RemLine> KeptRems => _kept; public EmbeddedCode Embedded => _embed; bool Keeping => _o.PreserveRem == RemMode.KeepAddress && _o.Format is not ("bin" or "rom");
     void PlaceRems()
     {
-        if (_p.LeadingRems.Count == 0) return; var usr = new List<int>(); foreach (var s in _p.Lines.SelectMany(l => l.Stmts)) foreach (var e in TypeInference.Exprs(s)) TypeInference.Walk(e, x => { if (x is FuncExpr { Name: "USR" } f && StaticAddress(f.A) is int a) usr.Add(a); });
-        foreach (var (line, addr, bytes) in _p.LeadingRems)
+        var want = _embed.Wanted(); if (want.Count == 0) return; string At(RemLine r) => $"Line {r.Line} REM";
+        if (Keeping)
         {
-            var entry = usr.Where(u => u >= addr && u < addr + bytes.Length).Distinct().ToList(); if (entry.Count == 0) continue; string lab = $"rem{line}"; _rems.Add((addr, bytes.Length, lab)); if (_o.PreserveRem == RemMode.KeepAddress) { _keepRem = true; Optimisations.Add($"Line {line} REM machine code kept at address {addr}"); continue; }
-            var r = RemRelocator.Relocate(bytes, addr, entry, lab); _tail.Add($"; ---- machine code relocated from line {line} REM ({bytes.Length} bytes at {addr}) ----"); _tail.AddRange(r.Asm); Optimisations.Add($"Line {line} REM: {bytes.Length} bytes relocated, {r.Fixed} address(es) adjusted"); foreach (var w in r.Warnings) _diag.Add(new(false, 0, line, w));
+            if (_o.Format is "trd" or "scl" or "mdr" && want.FirstOrDefault(_embed.Needs) is { } moved) throw new CompileException($"{(_o.Format == "mdr" ? "A Microdrive" : "TR-DOS")} moves the start of BASIC, so machine code in a REM cannot stay at {moved.Address}. Save a tape instead, or choose to move the code (--preserve-rem relocate)", moved.Src);
+            _kept.AddRange(want); return;
         }
+        // Moved: the lines that start the program go together, with the 6 bytes between them, because code can read across.
+        var groups = new List<List<RemLine>>(); foreach (var r in want) if (r.Leading && groups.Count > 0 && groups[0][0].Leading) groups[0].Add(r); else groups.Add(new() { r }); bool any = false;
+        foreach (var g in groups)
+        {
+            int addr = g[0].Address; var bytes = g.SelectMany(r => r.ToLine()).Skip(5).ToArray(); bytes = bytes[..^1]; var entry = _embed.Usr.Select(u => u.Address).Where(u => u >= addr && u < addr + bytes.Length).Distinct().ToList(); if (entry.Count == 0) continue; string lab = $"rem{g[0].Line}"; _rems.Add((addr, bytes.Length, lab)); any = true;
+            var m = RemRelocator.Relocate(bytes, addr, entry, lab); _tail.Add($"; ---- machine code relocated from line {g[0].Line} REM ({bytes.Length} bytes at {addr}) ----"); _tail.AddRange(m.Asm); Optimisations.Add($"{At(g[0])}{(g.Count > 1 ? $" and {g.Count - 1} more" : "")}: {bytes.Length} bytes relocated, {m.Fixed} address(es) adjusted"); foreach (var w in m.Warnings) _diag.Add(new(false, 0, g[0].Line, w));
+        }
+        if (_embed.Calculated is { } c && want.Any(r => r.IsBinary)) { var t = "A calculated USR address cannot be changed to match machine code that has been moved out of a REM"; if (!any) throw new CompileException($"{t}. {(_o.Format is "bin" or "rom" ? $"A .{_o.Format} file cannot keep it in place, so save a tape or snapshot" : "Keep the code at its address instead")}", c.Src); _diag.Add(new(false, c.Src, c.Line, t)); }
     }
-    bool _keepRem; public bool KeepsRem => _keepRem;
-    /// <summary>Evaluates constant addresses, including the usual PEEK 23635+256*PEEK 23636 idiom for the start of BASIC.</summary>
-    static int? StaticAddress(Expr e) { double? V(Expr x) => x switch { NumExpr n => n.Value, NegExpr n => -V(n.A), FuncExpr { Name: "PEEK" } f => V(f.A) switch { 23635 => 0xCB, 23636 => 0x5C, _ => null }, FuncExpr { Name: "INT" } f => V(f.A) is double q ? Math.Floor(q) : null, BinExpr b => V(b.A) is double p && V(b.B) is double r ? b.Op switch { "+" => p + r, "-" => p - r, "*" => p * r, "/" => p / r, _ => null } : null, _ => null }; return V(e) is double v && v >= 0 && v <= 65535 ? (int)Math.Round(v) : null; }
+    static int? StaticAddress(Expr e) => EmbeddedCode.Constant(e);
 
     // ------------------------------------------------------------------ expression analysis
     static Expr Fold(Expr e)
@@ -145,7 +153,7 @@ public sealed class CodeGenerator
     {
         switch (f.Name)
         {
-            case "PEEK": if (ConstInt(f.A) is int pa) { E($"LD A,({pa & 0xFFFF})"); E("LD L,A"); } else { GenWord(f.A); E("LD L,(HL)"); } E("LD H,0"); return;
+            case "PEEK": if (ConstInt(f.A) is int ps && PeekVars(ps & 0xFFFF)) return; if (ConstInt(f.A) is int pa) { E($"LD A,({pa & 0xFFFF})"); E("LD L,A"); } else { GenWord(f.A); E("LD L,(HL)"); } E("LD H,0"); return;
             case "IN": GenWord(f.A); E("LD B,H"); E("LD C,L"); E("IN L,(C)"); E("LD H,0"); return;
             case "USR": Usr(f.A); return; case "ABS": GenInt(f.A); E("CALL rt_abs"); return; case "SGN": GenInt(f.A); E("CALL rt_sgn"); return;
             case "LEN": if (f.A is VarExpr v && !_arrays.ContainsKey(v.Name)) { E($"LD HL,({Var(v.Name)}+2)"); return; } GenStr(f.A); E("CALL $2BF1"); E("LD H,B"); E("LD L,C"); return;
@@ -160,8 +168,28 @@ public sealed class CodeGenerator
     void Usr(Expr a)
     {
         if (a is AddressExpr ad) { var n = AssetLabel(ad.Name); if (_asmBanks.TryGetValue(ad.Name, out int bk)) { E($"LD HL,{n}"); E($"LD A,{bk}"); E("CALL rt_busr"); return; } E($"LD BC,{n}"); E($"CALL {n}"); E("LD IY,$5C3A"); E("LD H,B"); E("LD L,C"); return; }
-        if (StaticAddress(a) is int s) { foreach (var (ra, len, lab) in _rems) if (s >= ra && s < ra + len) { string t = _keepRem ? s.ToString() : s == ra ? lab : $"{lab}+{s - ra}"; E($"LD BC,{t}"); E($"CALL {t}"); E("LD IY,$5C3A"); E("LD H,B"); E("LD L,C"); return; } if (s >= 23755 && s < 24000) Warn($"USR {s} points into the BASIC program area, which holds the loader when compiled"); if (s >= 0x4000 && _hw.IsAddressContended(s)) Warn($"USR {s} runs machine code in contended memory, where the ULA slows it down"); }
+        if (StaticAddress(a) is int s)
+        {
+            bool kept = _kept.Any(r => r.Holds(s)); string? t = kept && !EmbeddedCode.Peeks(a) ? s.ToString() : null; foreach (var (ra, len, lab) in _rems) if (s >= ra && s < ra + len) t = s == ra ? lab : $"{lab}+{s - ra}";
+            if (t != null) { E($"LD BC,{t}"); E($"CALL {t}"); E("LD IY,$5C3A"); E("LD H,B"); E("LD L,C"); return; }
+            if (s >= EmbeddedCode.Prog && s < 24000 && !kept) Warn($"USR {s} points into the BASIC program area, which holds the loader when compiled"); if (s >= 0x4000 && _hw.IsAddressContended(s) && !kept) Warn($"USR {s} runs machine code in contended memory, where the ULA slows it down");
+        }
         GenWord(a); E("CALL rt_usr");
+    }
+    /// <summary>
+    /// PEEK 23627 or 23628 asks where variables start, to find machine code in a string. Compiled variables live elsewhere, so the
+    /// answer is an address that puts the text of the first variable where BASIC would have it.
+    /// </summary>
+    bool PeekVars(int address)
+    {
+        if (address is not (23627 or 23628)) return false;
+        switch (_embed.FirstVariable())
+        {
+            case LetStmt { Target: VarExpr { IsString: true } v } when !_arrays.ContainsKey(v.Name): E($"LD HL,({Var(v.Name)})"); E("DEC HL"); E("DEC HL"); E("DEC HL"); break;
+            case DimStmt d when d.Name.EndsWith('$') && !_arrays[d.Name].Dynamic: E($"LD HL,{_arrays[d.Name].Label}-{4 + 2 * d.Dims.Count}"); break;
+            default: { var why = "PEEK 23627 (VARS) only finds machine code in a string when that string is the first variable the program makes"; if (_embed.Calculated != null) throw Err(why); Warn(why + ". It gives the end of the loader here"); return false; }
+        }
+        if (address == 23628) E("LD L,H"); E("LD H,0"); return true;
     }
     /// <summary>16-bit address or port operand in HL.</summary>
     void GenWord(Expr e) { if (CanInt(e)) { GenInt(e); return; } GenFloat(e); E("CALL rt_popw"); }
@@ -396,7 +424,7 @@ public sealed class CodeGenerator
         if (!_bytes || ForCount(f.Var) == 0 || f.Step != null && ConstInt(f.Step) != 1 || ConstInt(f.From) is not int a || ConstInt(f.To) is not int b || b < a || b - a > 4096 || a < 0) return false; var seq = new List<(int L, int S, Stmt St)>(); for (int i = _line; i < _p.Lines.Count && seq.Count < 3; i++) { if (i > _line && _p.Lines[i].Label != null) return false; for (int k = i == _line ? _stmt + 1 : 0; k < _p.Lines[i].Stmts.Count && seq.Count < 3; k++) if (_p.Lines[i].Stmts[k] is not RemStmt) seq.Add((i, k, _p.Lines[i].Stmts[k])); }
         if (seq.Count < 3 || seq[0].St is not ReadStmt { Targets: { Count: 1 } t } || t[0] is not VarExpr x || seq[1].St is not SimpleStmt { Name: "POKE" } pk || seq[2].St is not NextStmt nx || nx.Var != f.Var || pk.Args[1] is not VarExpr y || y.Name != x.Name || x.Name == f.Var) return false; if (JumpsInto(seq[0].L, seq[2].L)) return false;
         Expr? bas = pk.Args[0] switch { BinExpr { Op: "+" } p when p.B is VarExpr v && v.Name == f.Var => p.A, BinExpr { Op: "+" } p when p.A is VarExpr v && v.Name == f.Var => p.B, VarExpr v when v.Name == f.Var => new NumExpr(0), _ => null }; if (bas == null) return false; bool uses = false; TypeInference.Walk(bas, e => { if (e is VarExpr v && (v.Name == f.Var || v.Name == x.Name)) uses = true; }); if (uses || !Pure(bas)) return false;
-        int n = b - a + 1; GenWord(bas); if (a != 0) { E($"LD DE,{a}"); E("ADD HL,DE"); } E($"LD BC,{n}"); E("CALL rt_blk"); E("LD L,A"); E("LD H,0"); Store(x, fl => { if (fl) E("CALL rt_pushi"); }); Store(new VarExpr(f.Var), fl => { E($"LD HL,{b + 1}"); if (fl) E("CALL rt_pushi"); }); Optimisations.Add($"Line {_bas}: READ/POKE loop replaced by a {n}-byte block copy"); foreach (var q in seq) _p.Lines[q.L].Stmts[q.S] = new RemStmt(Array.Empty<byte>()) { Src = q.St.Src, Line = q.St.Line }; return true;
+        int n = b - a + 1; GenWord(bas); if (a != 0) { E($"LD DE,{a}"); E("ADD HL,DE"); } E($"LD BC,{n}"); E("CALL rt_blk"); E("LD L,A"); E("LD H,0"); Store(x, fl => { if (fl) E("CALL rt_pushi"); }); Store(new VarExpr(f.Var), fl => { if (fl) GenFloat(new NumExpr(b + 1)); else E($"LD HL,{b + 1}"); }); Optimisations.Add($"Line {_bas}: READ/POKE loop replaced by a {n}-byte block copy"); foreach (var q in seq) _p.Lines[q.L].Stmts[q.S] = new RemStmt(Array.Empty<byte>()) { Src = q.St.Src, Line = q.St.Line }; return true;
     }
     bool JumpsInto(int first, int last) { if (first > _line || last > _line) { var hit = false; foreach (var s in _p.Lines.SelectMany(l => l.Stmts)) { var t = s switch { GotoStmt g => g.Target, GosubStmt g => g.Target, RunStmt r => r.Target, _ => null }; if (t == null || t.Label != null) continue; if (ConstInt(t.Number!) is not int n) return true; int k = _p.Lines.FindIndex(l => l.Numbered && l.Number >= n); if (k > _line && k <= last) hit = true; } return hit; } return false; }
 
@@ -432,7 +460,7 @@ public sealed class CodeGenerator
             case "BEEP": GenFloat(a[0]); GenFloat(a[1]); E("CALL $03F8"); return; case "PAUSE": GenWord(a[0]); E("LD B,H"); E("LD C,L"); E("CALL $1F3D"); return;
             case "CLS": E("CALL $0D6B"); return; case "COPY": E("CALL $0EAC"); return; case "NEW": E("JP $11B7"); return; case "STOP": E("RST $08"); E("DEFB $08"); return; case "RETURN": E("RET"); return;
             case "RANDOMIZE": if (a.Count == 0) { E("LD HL,($5C78)"); E("LD ($5C76),HL"); return; } GenWord(a[0]); { var z = New(); E("LD A,H"); E("OR L"); E($"JR NZ,{z}"); E("LD HL,($5C78)"); L(z); E("LD ($5C76),HL"); } return;
-            case "CLEAR": if (a.Count > 0) Warn("CLEAR's address is ignored: the compiler sets the memory limit"); E("LD SP,(bs_sp)"); { var r = New(); E($"LD HL,{r}"); E("JP restart1"); _runAt = true; L(r); E("CALL $0D6B"); } return;
+            case "CLEAR": if (a.Count > 0) { GenWord(a[0]); E("LD ($5CB2),HL"); } E("LD SP,(bs_sp)"); { var r = New(); E($"LD HL,{r}"); E("JP restart1"); _runAt = true; L(r); E("CALL $0D6B"); } return;
             case "OPEN #": GenFloat(a[0]); GenStr(a[1]); E("CALL $1736"); return; case "CLOSE #": GenFloat(a[0]); E("CALL $16E5"); return;
             case "SPECTRUM": Need128("SPECTRUM"); E("LD A,$30"); E("LD ($5B5C),A"); E("LD BC,$7FFD"); E("OUT (C),A"); return;
             case "BANK": Need128("BANK"); if (ConstInt(a[0]) is int bk && bk is < 0 or > 7) throw Err("BANK must be 0 to 7"); GenByte(a[0]); E("CALL rt_page"); return;
@@ -454,14 +482,14 @@ public sealed class CodeGenerator
     void Tape(TapeStmt t)
     {
         if (t.Kind == "PROGRAM") throw Err(t.Command == "LOAD" ? "LOAD of a BASIC program cannot be compiled: use LOAD ... CODE" : $"{t.Command} of the program itself cannot be compiled"); if (t.Command == "MERGE") throw Err("MERGE cannot be compiled"); bool save = t.Command == "SAVE"; bool disk = _hw.HasFloppy && !(t.Name is StrExpr s && s.Bytes.Length > 1 && (s.Bytes[0] | 32) == 't' && s.Bytes[1] == ':');
-        if (disk && t.Command == "VERIFY") { Warn("VERIFY does nothing with disk files"); return; } if (!disk) { E($"LD A,{(save ? 0 : t.Command == "LOAD" ? 1 : 2)}"); E("LD ($5C74),A"); } var nm = t.Name is StrExpr z && z.Bytes.Length > 1 && z.Bytes[1] == ':' && (z.Bytes[0] | 32) == 't' ? new StrExpr(z.Bytes[2..]) : t.Name;
+        if (disk && t.Command == "VERIFY") { Warn("VERIFY does nothing with disk files"); return; } /* The ROM keeps its place in the loader's own statement here, and needs it when the program ends. */ if (!disk) { E("LD HL,($5C74)"); E("PUSH HL"); E($"LD A,{(save ? 0 : t.Command == "LOAD" ? 1 : 2)}"); E("LD ($5C74),A"); } var nm = t.Name is StrExpr z && z.Bytes.Length > 1 && z.Bytes[1] == ':' && (z.Bytes[0] | 32) == 't' ? new StrExpr(z.Bytes[2..]) : t.Name;
         int type = 3; string len, st, p2 = "$8000"; var pre = new List<Expr>();
         if (t.Kind == "SCREEN$") { len = "6912"; st = "16384"; } else if (t.Kind == "DATA") { var a = Arr(t.Array!); type = a.IsString ? 2 : 1; len = (1 + 2 * a.Rank + a.Dims!.Aggregate(1, (x, y) => x * y) * a.ElemSize).ToString(); st = a.Label + "_h"; } else { if (save && t.Args.Count < 2) throw Err("SAVE ... CODE needs a start address and a length"); len = st = ""; pre = t.Args; }
         foreach (var e in pre) { GenWord(e); E("PUSH HL"); } GenStr(nm);
         if (disk) { E("CALL rt_dosnm"); if (save) { E($"LD A,{type}"); E("LD (bs_hdr),A"); } }
         if (pre.Count == 2) { E("POP HL"); E("POP DE"); } else if (pre.Count == 1) { E("LD HL,0"); E("POP DE"); } else if (t.Kind == "CODE") { E("LD HL,0"); E("LD DE,0"); } else { E($"LD HL,{len}"); E($"LD DE,{st}"); }
         E("PUSH DE"); if (type != 3) { int letter = t.Array![0] - 'a' + 1; E($"LD DE,{(type == 1 ? 0x80 | letter : 0xC0 | letter) << 8}"); } E($"LD BC,{p2}");
-        if (!disk) { E($"LD A,{type}"); E("CALL rt_hdr"); E("POP HL"); E(type == 3 || save ? "CALL rt_tape" : "CALL rt_loada"); } else if (save) { E("LD (bs_hdr+11),HL"); E("LD (bs_hdr+13),DE"); E("LD (bs_hdr+15),BC"); E("POP HL"); E("CALL rt_dsave"); } else { E("POP HL"); E("CALL rt_dload"); }
+        if (!disk) { E($"LD A,{type}"); E("CALL rt_hdr"); E("POP HL"); E(type == 3 || save ? "CALL rt_tape" : "CALL rt_loada"); E("POP HL"); E("LD ($5C74),HL"); } else if (save) { E("LD (bs_hdr+11),HL"); E("LD (bs_hdr+13),DE"); E("LD (bs_hdr+15),BC"); E("POP HL"); E("CALL rt_dsave"); } else { E("POP HL"); E("CALL rt_dload"); }
     }
     void DrawAsset(AssetStmt a)
     {

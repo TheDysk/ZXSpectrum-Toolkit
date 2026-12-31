@@ -14,7 +14,14 @@ public static class BasicOnly
     public const string Directive = "#BASIC_ONLY";
     public static bool IsRequested(string source) => source.Split('\n').Any(l => l.Trim().Equals(Directive, StringComparison.OrdinalIgnoreCase));
     // Directives that mean something here, or nothing worth a warning.
-    static readonly string[] Quiet = { "#MODEL", "#ORG", "#SCREEN", "#BASIC_ONLY", "#INT", "#BYTE", "#FLOAT", "#BREAK", "#END" };
+    static readonly string[] Quiet = { "#MODEL", "#ORG", "#SCREEN", "#BASIC_ONLY", "#INT", "#BYTE", "#FLOAT", "#BREAK", "#END", "#ADDRESS", "#STORED_ORDER", "#BLOCK", "#RESERVE" };
+
+    /// <summary>The files that #BLOCK and #BLOCKS put after the program.</summary>
+    public static List<MediaFile> Blocks(string source, Func<string, byte[]>? files, List<Diagnostic> diag)
+    {
+        var o = new List<string>(); bool body = false; foreach (var raw in source.Replace("\r", "").Split('\n')) { var t = raw.Trim(); if (body) { o.Add(t); body = !t.Equals("#END", StringComparison.OrdinalIgnoreCase); continue; } bool b = t.StartsWith("#BLOCK", StringComparison.OrdinalIgnoreCase); o.Add(b ? t : ""); body = b && Regex.IsMatch(t, @"^#BLOCK\s+[^,]+,[^,]+$", RegexOptions.IgnoreCase); }
+        var p = new BasicParser(files).Parse(string.Join("\n", o)); diag.AddRange(p.Diagnostics); return p.Blocks;
+    }
 
     /// <summary>Checks and tokenises a listing. Returns null, with errors in the list, when it cannot be used.</summary>
     public static MediaFile? Build(string source, string name, bool autoRun, HardwareProfile hw, List<Diagnostic> diag)

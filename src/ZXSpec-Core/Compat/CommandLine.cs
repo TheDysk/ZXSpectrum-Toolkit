@@ -22,6 +22,8 @@ public sealed class CommandLine
 {
     readonly string _name, _about, _inputHelp; readonly CliOption[] _options; public CommandLine(string name, string about, string inputHelp, params CliOption[] options) { _name = name; _about = about; _inputHelp = inputHelp; _options = options; } public string Input { get; private set; } = "";
     public static string Version => typeof(CommandLine).Assembly.GetName().Version!.ToString(3);
+    /// <summary>The copyright notice from Directory.Build.props, as built into this file.</summary>
+    public static string Copyright => typeof(CommandLine).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyCopyrightAttribute), false).OfType<System.Reflection.AssemblyCopyrightAttribute>().FirstOrDefault()?.Copyright ?? "";
     /// <summary>Reads the arguments. Accepts "--name value", "--name=value" and "--name:value". Returns an exit code when there is nothing left to do.</summary>
     public int? Parse(string[] args, TextWriter output, TextWriter error)
     {
@@ -40,6 +42,6 @@ public sealed class CommandLine
     CliOption? Find(string n) => _options.FirstOrDefault(o => o.Names.Contains(n));
     public string Help()
     {
-        var s = new StringBuilder($"{_name} {Version} - {_about}\n\nUsage:\n  {_name} <input> [options]\n\n"); var rows = new List<(string, string)> { ("<input>", _inputHelp) }; rows.AddRange(_options.Select(o => (o.Usage, o.Help))); rows.Add(("--version", "Show the version")); rows.Add(("-h, --help", "Show this help")); int w = rows.Max(r => r.Item1.Length) + 4, width = 100; foreach (var (a, b) in rows) { s.Append("  ").Append(a.PadRight(w - 2)); int col = w; foreach (var word in b.Split(' ')) { if (col + word.Length + 1 > width) { s.Append('\n').Append(' ', w); col = w; } s.Append(word).Append(' '); col += word.Length + 1; } s.Append('\n'); } return s.ToString().Replace(" \n", "\n").Replace("\n", Environment.NewLine);
+        var s = new StringBuilder($"{_name} {Version} - {_about}\n{Copyright}\n\nUsage:\n  {_name} <input> [options]\n\n"); var rows = new List<(string, string)> { ("<input>", _inputHelp) }; rows.AddRange(_options.Select(o => (o.Usage, o.Help))); rows.Add(("--version", "Show the version")); rows.Add(("-h, --help", "Show this help")); int w = rows.Max(r => r.Item1.Length) + 4, width = 100; foreach (var (a, b) in rows) { s.Append("  ").Append(a.PadRight(w - 2)); int col = w; foreach (var word in b.Split(' ')) { if (col + word.Length + 1 > width) { s.Append('\n').Append(' ', w); col = w; } s.Append(word).Append(' '); col += word.Length + 1; } s.Append('\n'); } return s.ToString().Replace(" \n", "\n").Replace("\n", Environment.NewLine);
     }
 }

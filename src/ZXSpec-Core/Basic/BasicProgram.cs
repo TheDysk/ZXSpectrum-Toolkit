@@ -9,7 +9,8 @@ public sealed record BasicLine(int Number, byte[] Body);
 public static class BasicTokenizer
 {
     public static byte[] Join(IEnumerable<BasicLine> lines) { var o = new List<byte>(); foreach (var l in lines) { o.Add((byte)(l.Number >> 8)); o.Add((byte)l.Number); int n = l.Body.Length + 1; o.Add((byte)n); o.Add((byte)(n >> 8)); o.AddRange(l.Body); o.Add(13); } return o.ToArray(); }
-    public static List<BasicLine> Split(ReadOnlySpan<byte> d) { var r = new List<BasicLine>(); int p = 0; while (p + 4 <= d.Length) { int no = d[p] << 8 | d[p + 1], n = d[p + 2] | d[p + 3] << 8; if (d[p] >= 0x40 || n == 0) break; int e = Math.Min(p + 4 + n, d.Length); int b = e - p - 4; if (b > 0 && d[e - 1] == 13) b--; r.Add(new BasicLine(no, d.Slice(p + 4, b).ToArray())); p = e; } return r; }
+    /// <summary>Splits a stored program into lines. The ROM stops at a line number of 16384 or more; with hidden, such lines are read too.</summary>
+    public static List<BasicLine> Split(ReadOnlySpan<byte> d, bool hidden = false) { var r = new List<BasicLine>(); int p = 0; while (p + 4 <= d.Length) { int no = d[p] << 8 | d[p + 1], n = d[p + 2] | d[p + 3] << 8; if (n == 0 || d[p] >= 0x40 && !(hidden && p + 4 + n <= d.Length && d[p + 3 + n] == 13)) break; int e = Math.Min(p + 4 + n, d.Length); int b = e - p - 4; if (b > 0 && d[e - 1] == 13) b--; r.Add(new BasicLine(no, d.Slice(p + 4, b).ToArray())); p = e; } return r; }
 
     /// <summary>Tokenises a whole numbered listing.</summary>
     public static byte[] Tokenize(string listing)

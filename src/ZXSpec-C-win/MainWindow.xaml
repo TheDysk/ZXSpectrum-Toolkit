@@ -39,7 +39,7 @@
         <MenuItem Header="_Start by itself after loading" IsCheckable="True" IsChecked="{Binding AutoStart}" />
         <MenuItem Header="_Debug checks (overflow, stack, line numbers)" IsCheckable="True" IsChecked="{Binding DebugChecks}" />
         <MenuItem Header="Allow B_REAK to stop loops" IsCheckable="True" IsChecked="{Binding BreakChecks}" />
-        <MenuItem Header="_Keep line 0/1 REM code at its address" IsCheckable="True" IsChecked="{Binding KeepRem}" />
+        <MenuItem Header="_Keep machine code in REM lines at its address" IsCheckable="True" IsChecked="{Binding KeepRem}" />
       </MenuItem>
       <MenuItem Header="_Tools">
         <MenuItem Header="_Renumber lines..." Command="{Binding RenumberCommand}" />

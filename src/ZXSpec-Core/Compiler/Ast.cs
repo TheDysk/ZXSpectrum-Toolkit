@@ -65,6 +65,9 @@ public sealed class ParsedProgram
 {
     public List<SourceLine> Lines { get; } = new(); public List<Asset> Assets { get; } = new(); public Dictionary<string, string> Types { get; } = new(StringComparer.OrdinalIgnoreCase);
     public string? AllType; public int? Org; public string? Model; public byte[]? Screen; public bool? Break; public List<(int Bank, List<string> Lines, int Src)> BankAsm { get; } = new(); public List<Diagnostic> Diagnostics { get; } = new();
-    /// <summary>Bytes of the REM lines that start the program, with their original addresses.</summary>
-    public List<(int Line, int Address, byte[] Bytes)> LeadingRems { get; } = new();
+    /// <summary>Every REM line, with the address of its text in the original program.</summary>
+    public List<RemLine> Rems { get; } = new();
+    /// <summary>Files that follow the program on its tape, from #BLOCK and #BLOCKS.</summary>
+    public List<ZXSpec.Core.Formats.MediaFile> Blocks { get; } = new(); /// <summary>Memory to stay out of, from #RESERVE.</summary>
+    public List<Obstacle> Reserved { get; } = new();
 }
