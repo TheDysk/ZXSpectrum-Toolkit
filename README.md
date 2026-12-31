@@ -10,7 +10,7 @@ Three Windows tools for **Sinclair ZX Spectrum** programs, tapes, disks and snap
 
 The compiler and the decompiler also come as [command-line](#compiler-command-line-zxspec-c) [programs](#decompiler-command-line-zxspec-dc) for scripts and batch files. They do the same work with the same results.
 
-This is version 0.9.3, a pre-release. More changes and testing are planned before 1.0. See [Version history and known issues](#version-history-and-known-issues).
+This is version 0.9.4, a pre-release. More changes and testing are planned before 1.0. See [Version history and known issues](#version-history-and-known-issues).
 
 ## Download and run
 
@@ -97,17 +97,9 @@ Mistakes are listed under **Problems**. Double-click one to go to its line.
 | F7 | Preview in the built-in emulator |
 | F1 | How it works |
 
-The **Build** menu also has:
-
-- **Loading screen**: a `.scr`, `.png`, `.bmp` or `.jpg` to show while the program loads.
-- **Start by itself after loading**: turn it off to load the program without running it. Type `RUN` to start it.
-- **Debug checks**: the program stops on overflow or a full stack and reports the BASIC line.
-- **Allow BREAK to stop loops**: compiled programs otherwise ignore BREAK, which suits games that use SPACE.
-- **Keep machine code in REM lines at its address**: normally on. Turn it off to have the code moved into the compiled program (see [Existing machine code](#existing-machine-code)).
-
 #### The toolbar
 
-The boxes on the toolbar, from left to right:
+The boxes on the first row, from left to right:
 
 | Box | What it sets |
 |---|---|
@@ -117,7 +109,26 @@ The boxes on the toolbar, from left to right:
 | Numbers | How numbers are stored (see [Numbers](#numbers)) |
 | Origin | The memory address where the compiled code starts |
 
-The Numbers and Origin boxes are not used for **BASIC only**.
+The second row has the other settings for the build:
+
+| Setting | Normally | What it does |
+|---|---|---|
+| Auto-start | On | The program runs as soon as it has loaded from a tape or disk. When off, type `RUN` to start it. Snapshots always run |
+| Debug checks | Off | Stops with an error report when something goes wrong (see below) |
+| Allow BREAK | Off | BREAK stops the program. Games that use SPACE usually leave this off |
+| Keep REM code | On | Machine code in `REM` lines stays at its address. When off, it is moved into the compiled program (see [Existing machine code](#existing-machine-code)) |
+| Loading screen | None | A `.scr`, `.png`, `.bmp` or `.jpg` to show while the program loads. Click the name to choose one |
+
+For **BASIC only**, the boxes and settings that affect only compiled programs are greyed out.
+
+**Debug checks** is for testing. Compiled programs normally leave out safety checks, to be small and fast. With it on:
+
+- a 16-bit whole number that goes past 32767 stops the program with *B Integer out of range*, instead of turning negative;
+- too many `GO SUB`s inside each other give *4 Out of memory*, instead of a crash;
+- error reports show the line of your listing;
+- BREAK works, whatever the BREAK setting says.
+
+The program is bigger and slower, so turn it off for the final build.
 
 **Leave Origin empty unless you have a reason to change it.** The compiler then starts at 32768, or at 24576 on a 16K Spectrum. If a `CLEAR` address, a `CODE` block or a long `REM` line is in the way, it looks for another address. Reasons to choose one yourself:
 
@@ -315,12 +326,12 @@ The input can also be a `.zxproj` project, or a tape, disk or snapshot with a BA
 | `--format` | `tap`, `tzx`, `sna`, `z80`, `szx`, `dsk`, `trd`, `scl`, `mdr`, `wav`, `rom` or `bin`. Normally taken from the output name | Format box |
 | `--math` | `auto`, `float` or `integer` (see [Numbers](#numbers)) | Numbers box |
 | `--org` | Start address, decimal or `$hex`. Default 24576 on the 16K, otherwise 32768 (see [The toolbar](#the-toolbar)) | Origin box |
-| `--screen` | Loading screen: `.scr`, `.png` or `.bmp` | Build → Loading screen |
-| `--debug-checks` | Stop on overflow or a full stack and report line numbers | Build → Debug checks |
-| `--break` | Let BREAK stop loops | Build → Allow BREAK |
-| `--preserve-rem` | Machine code in `REM` lines: `keep-addr` leaves it where it was, and is the default. `relocate` moves it | Build → Keep machine code in REM lines |
+| `--screen` | Loading screen: `.scr`, `.png` or `.bmp` | Loading screen, on the toolbar |
+| `--debug-checks` | Stop on overflow or a full stack and report line numbers | Debug checks, on the toolbar |
+| `--break` | Let BREAK stop loops | Allow BREAK, on the toolbar |
+| `--preserve-rem` | Machine code in `REM` lines: `keep-addr` leaves it where it was, and is the default. `relocate` moves it | Keep REM code, on the toolbar |
 | `--basic-only` | Save as ordinary Spectrum BASIC (see [BASIC only](#basic-only)) | Output box |
-| `--no-autorun` | Load without starting | Build → Start by itself |
+| `--no-autorun` | Load without starting | Auto-start, on the toolbar |
 | `--renumber 10,10` | Only write the listing with new line numbers: first, step | Tools → Renumber lines |
 | `--line-numbers` | Only write the listing with labels changed to line numbers | Tools → Labels to line numbers |
 | `--emit-asm` | Also write the Z80 source | File → Export assembly |
@@ -578,7 +589,7 @@ dotnet build ZXSpecSuite.sln
 dotnet test
 ```
 
-To publish a release on GitHub, push a tag such as `v0.9.3`. The workflow in `.github/workflows/release.yml` tests, builds and checks for ROMs, and attaches the zip.
+To publish a release on GitHub, push a tag such as `v0.9.4`. The workflow in `.github/workflows/release.yml` tests, builds and checks for ROMs, and attaches the zip.
 
 The two command-line programs also run on Linux and macOS with [Mono](https://www.mono-project.com/): `mono ZXSpec-C.exe game.bas`.
 

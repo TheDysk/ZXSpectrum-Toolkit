@@ -6,6 +6,19 @@ All five programs have the same version number.
 
 ---
 
+## 0.9.4 (31 December 2026)
+
+### Changed
+
+- The settings in the compiler's **Build** menu are now on a second row of the toolbar, where you can see them: Auto-start, Debug checks, Allow BREAK, Keep REM code and the loading screen. The menu keeps the actions.
+- Allow BREAK shows as on while Debug checks is on, because Debug checks always lets BREAK work.
+- Settings that have no effect on **BASIC only** are greyed out.
+- The README explains each setting.
+
+Compiled programs are the same as those from 0.9.3.
+
+---
+
 ## 0.9.3 (31 December 2026)
 
 Machine code that is already in a BASIC program now keeps working, wherever it is. [docs/MACHINE-CODE.md](docs/MACHINE-CODE.md) covers every case.

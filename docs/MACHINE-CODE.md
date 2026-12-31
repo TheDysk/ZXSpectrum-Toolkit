@@ -141,7 +141,7 @@ Memory from 16384 to 32767 is shared with the screen, so code there runs more sl
 
 ## Moving the code instead
 
-You can have `REM` code moved into the compiled program, to save memory or for the formats above. Turn off **Build → Keep machine code in REM lines at its address**, or use `--preserve-rem relocate`.
+You can have `REM` code moved into the compiled program, to save memory or for the formats above. Turn off **Keep REM code** on the toolbar, or use `--preserve-rem relocate`.
 
 The compiler then follows the code from each `USR`, and changes the `CALL`s, jumps and addresses it finds. It can't recognise tables of addresses, or addresses worked out while the program runs, so test the result. A calculated `USR` address can't be changed: the compiler warns about it, or gives an error if there are no plain addresses at all.
 

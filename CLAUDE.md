@@ -56,6 +56,7 @@ Set once, in `Directory.Build.props`. The programs read it from there. `README.m
 - `README.md` is the user guide. It has one section for each Windows program, which comes first. The command-line programs are described in their own section at the end of the Windows program they belong to. Keep new text in that order.
 - What happens to existing machine code goes in `docs/MACHINE-CODE.md`, with a short version in the README. Limits go in `KNOWN_ISSUES.md`. Differences from Spectrum BASIC go in `COMMAND_COVERAGE.md`, ideas in `ROADMAP.md`, and where each feature is and how it was checked in `docs/TRACEABILITY.md`.
 - Each Windows program has its own help text (`HelpText` in its view model). Update it with the README.
+- Settings that change the compiled program belong on the compiler's toolbar. Its Build menu is for actions only.
 - Every command-line option has a row in the README saying where it is in the Windows program.
 
 ## Testing notes

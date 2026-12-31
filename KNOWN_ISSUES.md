@@ -1,6 +1,6 @@
 # Known issues
 
-Problems and limits in the current version (0.9.3), with ways round them where there are any.
+Problems and limits in the current version (0.9.4), with ways round them where there are any.
 
 ## Reporting a problem
 
@@ -30,7 +30,7 @@ Please open an [issue on GitHub](../../issues) with:
 - Machine code that reads or changes the BASIC program, or finds BASIC variables by name, doesn't work in a compiled program. Use **BASIC only**.
 - `LOAD` in a compiled program always reads the tape. `CODE` blocks copied to a disk or cartridge aren't found, and snapshots leave them out.
 - Machine code in `REM` lines can't stay at its address in `.trd`, `.scl` and `.mdr` files, which move BASIC. In `.bin` files it is always moved.
-- Projects saved by version 0.9.2 or earlier still move `REM` code. Turn on **Build → Keep machine code in REM lines at its address** and save them again.
+- Projects saved by version 0.9.2 or earlier still move `REM` code. Turn on **Keep REM code** on the toolbar and save them again.
 - `INPUT` can delete characters, but the cursor can't be moved.
 - `.rom` cartridges can't use the Spectrum's ROM, so only part of BASIC compiles to them. The compiler names the statement that doesn't.
 
