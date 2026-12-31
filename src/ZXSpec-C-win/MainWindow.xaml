@@ -60,7 +60,7 @@
         <ComboBox ItemsSource="{Binding Outputs}" SelectedItem="{Binding Output}" DisplayMemberPath="Name" Width="125" ToolTip="Compile to machine code, or save as ordinary BASIC" AutomationProperties.Name="Kind of output" />
         <ComboBox ItemsSource="{Binding MathModes}" IsEnabled="{Binding IsCode}" SelectedItem="{Binding Math}" DisplayMemberPath="Name" Width="150" ToolTip="How numbers are stored" AutomationProperties.Name="Number handling" />
         <TextBlock Style="{StaticResource Field}" Text="Origin" />
-        <TextBox IsEnabled="{Binding IsCode}" Text="{Binding Org, UpdateSourceTrigger=PropertyChanged}" Width="70" ToolTip="Blank uses the model's default" AutomationProperties.Name="Origin address" />
+        <TextBox IsEnabled="{Binding IsCode}" Text="{Binding Org, UpdateSourceTrigger=PropertyChanged}" Width="70" ToolTip="Address where the compiled code starts. Leave empty to let the compiler choose" AutomationProperties.Name="Origin address" />
       </WrapPanel>
     </Border>
     <StatusBar DockPanel.Dock="Bottom" Background="{StaticResource Header}" Foreground="White">
