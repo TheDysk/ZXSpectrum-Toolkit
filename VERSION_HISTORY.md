@@ -18,6 +18,7 @@ Machine code that is already in a BASIC program now keeps working, wherever it i
 - `CODE` blocks that follow a program on its tape are copied to the new tape. New directives: `#BLOCK`, `#BLOCKS`, `#RESERVE`, `#ADDRESS` and `#STORED_ORDER`.
 - Warnings when a program `POKE`s or calls memory that it uses itself, or a 128K model's paging area.
 - Nine samples in `samples/machine-code`.
+- The README explains every box on the toolbar, and the help window explains **Origin**.
 
 ### Changed
 

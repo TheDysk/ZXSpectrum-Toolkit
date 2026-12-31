@@ -105,6 +105,28 @@ The **Build** menu also has:
 - **Allow BREAK to stop loops**: compiled programs otherwise ignore BREAK, which suits games that use SPACE.
 - **Keep machine code in REM lines at its address**: normally on. Turn it off to have the code moved into the compiled program (see [Existing machine code](#existing-machine-code)).
 
+#### The toolbar
+
+The boxes on the toolbar, from left to right:
+
+| Box | What it sets |
+|---|---|
+| Model | The Spectrum the program is for. A `#MODEL` line in the listing is used instead of this box |
+| Format | The kind of file to make (see [File formats](#file-formats)) |
+| Output | **Machine code**, or **BASIC only** to save the listing without compiling it (see [BASIC only](#basic-only)) |
+| Numbers | How numbers are stored (see [Numbers](#numbers)) |
+| Origin | The memory address where the compiled code starts |
+
+The Numbers and Origin boxes are not used for **BASIC only**.
+
+**Leave Origin empty unless you have a reason to change it.** The compiler then starts at 32768, or at 24576 on a 16K Spectrum. If a `CLEAR` address, a `CODE` block or a long `REM` line is in the way, it looks for another address. Reasons to choose one yourself:
+
+- **More room.** 24576 gives a large program 8K more than 32768. Code below 32768 runs more slowly, because that memory is shared with the screen.
+- **Keeping memory free.** Start higher up to leave the space below for your own data or machine code.
+- **Fitting in with another program.** A `.bin` file only works at the address it was built for.
+
+Type the address as `32768` or `$8000`. The lowest you can use is 24064. The compiler never moves an address you chose: if something is in the way it gives an error, or a warning if the address is above the one in `CLEAR`. `#ORG 32768` in the listing does the same, and the box is used if both are there.
+
 **File → Save project** keeps the listing's settings in a `.zxproj` file, which the decompiler and the command-line programs can also open. **File → Export assembly** saves the Z80 source.
 
 The **Tools** menu has:
@@ -180,7 +202,7 @@ These go on their own line in the listing.
 | Directive | Meaning |
 |---|---|
 | `#MODEL 128k` | The Spectrum model: `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus2b` or `plus3` |
-| `#ORG 32768` | Start address of the machine code |
+| `#ORG 32768` | Start address of the machine code (see [The toolbar](#the-toolbar)) |
 | `#SCREEN "title.png"` | Loading screen |
 | `#INT a,b` | 16-bit whole-number variables. `#INT ALL` covers every variable |
 | `#BYTE a` | 8-bit variables, 0 to 255 |
@@ -292,7 +314,7 @@ The input can also be a `.zxproj` project, or a tape, disk or snapshot with a BA
 | `--model` | `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus2b` or `plus3` | Model box |
 | `--format` | `tap`, `tzx`, `sna`, `z80`, `szx`, `dsk`, `trd`, `scl`, `mdr`, `wav`, `rom` or `bin`. Normally taken from the output name | Format box |
 | `--math` | `auto`, `float` or `integer` (see [Numbers](#numbers)) | Numbers box |
-| `--org` | Start address, decimal or `$hex`. Default 24576 on the 16K, otherwise 32768 | Origin box |
+| `--org` | Start address, decimal or `$hex`. Default 24576 on the 16K, otherwise 32768 (see [The toolbar](#the-toolbar)) | Origin box |
 | `--screen` | Loading screen: `.scr`, `.png` or `.bmp` | Build → Loading screen |
 | `--debug-checks` | Stop on overflow or a full stack and report line numbers | Build → Debug checks |
 | `--break` | Let BREAK stop loops | Build → Allow BREAK |
