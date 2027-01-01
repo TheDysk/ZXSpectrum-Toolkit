@@ -601,7 +601,7 @@ The tests compile BASIC programs, run them in an emulator, and compare the scree
 
 Tests that need ROMs are skipped unless you put your own in `_dev_roms\`. Git ignores that folder. Never publish it.
 
-[docs/TRACEABILITY.md](docs/TRACEABILITY.md) lists each feature, where it is in the code and how it was checked.
+[docs/TRACEABILITY.md](docs/TRACEABILITY.md) lists each feature, where it is in the code and how it was checked. [TEST_PLAN.md](TEST_PLAN.md) lists what still has to be tried by hand, on a Windows PC and a real Spectrum.
 
 ## Project layout
 
@@ -622,6 +622,7 @@ VERSION_HISTORY.md      what changed in each version
 KNOWN_ISSUES.md         known problems and limits
 COMMAND_COVERAGE.md     every BASIC keyword and how it is handled
 ROADMAP.md              ideas for later versions
+TEST_PLAN.md            what still has to be tested by hand
 docs/MACHINE-CODE.md    what happens to existing machine code
 docs/TRACEABILITY.md    each feature, where it is and how it was checked
 ```
