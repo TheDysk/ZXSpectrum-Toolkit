@@ -6,6 +6,48 @@ All five programs have the same version number.
 
 ---
 
+## 0.9.7 (1 January 2027)
+
+### Added
+
+- Media Toolkit: right-click a file in an archive for a menu with Inspect, Copy across, Extract, Move up, Move down, Delete and Add files.
+
+### Changed
+
+- A file dragged from one archive to the other is selected when it arrives, so you can change or delete it straight away.
+
+### Fixed
+
+- The Delete key did nothing in the list of files in an archive.
+
+Compiled programs are the same as those from 0.9.6.
+
+---
+
+## 0.9.6 (1 January 2027)
+
+### Fixed
+
+- The text in the compiler's editor disappeared while you typed, and came back when you stopped. It now stays in view. The assembly view had the same fault.
+
+### Changed
+
+- The editor redraws much faster in long listings, because it only works out the lines that changed.
+
+Compiled programs are the same as those from 0.9.5.
+
+---
+
+## 0.9.5 (1 January 2027)
+
+### Fixed
+
+- Dropping a file on the compiler's editor did nothing. Files can now be dropped anywhere on the compiler and decompiler windows, and on any part of the Media Toolkit's Archives, Screen studio, Snapshots, Trainers, Tape deck and Batch convert tabs.
+
+Compiled programs are the same as those from 0.9.4.
+
+---
+
 ## 0.9.4 (31 December 2026)
 
 ### Changed
@@ -14,6 +56,8 @@ All five programs have the same version number.
 - Allow BREAK shows as on while Debug checks is on, because Debug checks always lets BREAK work.
 - Settings that have no effect on **BASIC only** are greyed out.
 - The README explains each setting.
+- Every feature is listed in [FEATURE_LIST.md](FEATURE_LIST.md).
+- New ideas in [ROADMAP.md](ROADMAP.md). What still has to be tested by hand is now in [TEST_PLAN.md](TEST_PLAN.md).
 
 Compiled programs are the same as those from 0.9.3.
 

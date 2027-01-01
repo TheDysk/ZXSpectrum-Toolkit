@@ -1,6 +1,6 @@
 # Spectrum BASIC command coverage
 
-How the compiler (version 0.9.4) handles every keyword of 48K, 128K and +3 BASIC, and how a compiled program differs from the same program run by the Spectrum itself.
+How the compiler (version 0.9.7) handles every keyword of 48K, 128K and +3 BASIC, and how a compiled program differs from the same program run by the Spectrum itself.
 
 **BASIC only** output is ordinary BASIC, so every keyword works there exactly as on a Spectrum. This page is about programs compiled to machine code.
 

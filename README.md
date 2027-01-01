@@ -10,7 +10,7 @@ Three Windows tools for **Sinclair ZX Spectrum** programs, tapes, disks and snap
 
 The compiler and the decompiler also come as [command-line](#compiler-command-line-zxspec-c) [programs](#decompiler-command-line-zxspec-dc) for scripts and batch files. They do the same work with the same results.
 
-This is version 0.9.4, a pre-release. More changes and testing are planned before 1.0. See [Version history and known issues](#version-history-and-known-issues).
+This is version 0.9.7, a pre-release. More changes and testing are planned before 1.0. See [Version history and known issues](#version-history-and-known-issues).
 
 ## Download and run
 
@@ -493,7 +493,9 @@ Two panes, side by side, each hold any number of tapes and disks. Drag files fro
 - **New BASIC** adds a program and opens it for editing.
 - **Save as** converts the whole tape or disk to another format.
 - **Add files** and **Extract** move files between the PC and the archive. Pictures of type `.scr` and BASIC listings are converted on the way.
-- **Up**, **Down** and **Delete** change the order and remove files. **Merge** joins archives and **Split** writes each file to its own tape.
+- **Up**, **Down** and **Delete** change the order and remove files. The Delete key works too.
+- **Right-click** a file for a menu of what you can do with it.
+- **Merge** joins archives and **Split** writes each file to its own tape.
 - **Insert loader** writes a BASIC program that loads and starts the CODE blocks, with your choice of colours.
 - **Repair checksums** corrects the checksums of damaged blocks. It can't bring back damaged data.
 - **Loader audit** names the loading scheme of each `.tzx` block.
@@ -507,7 +509,7 @@ Blocks of a `.tzx` tape that you don't change are saved exactly as they were, ti
 
 | Tab | What it is for |
 |---|---|
-| BASIC | Read and change the listing, the auto-run line and the saved variables. Import a listing, put a file of machine code into a `REM` line, or add an empty `REM` line for one |
+| BASIC | Read and change the listing and the auto-run line, and see the variables saved with the program. Import a listing, put a file of machine code into a `REM` line, or add an empty `REM` line for one |
 | Memory and code | The bytes, which you can type over, beside the instructions with an explanation of each. Save a selection as a hex dump, disassembly or binary |
 | Graphics | Finds character sets, and shows memory as 8x8 pictures to redraw. Save them as a picture, binary, assembly or `DATA` lines |
 | Screen | Draw on the screen with pixels, lines, fills, colours, text and pictures from the Graphics tab. Save the text on it |
@@ -589,7 +591,7 @@ dotnet build ZXSpecSuite.sln
 dotnet test
 ```
 
-To publish a release on GitHub, push a tag such as `v0.9.4`. The workflow in `.github/workflows/release.yml` tests, builds and checks for ROMs, and attaches the zip.
+To publish a release on GitHub, push a tag such as `v0.9.7`. The workflow in `.github/workflows/release.yml` tests, builds and checks for ROMs, and attaches the zip.
 
 The two command-line programs also run on Linux and macOS with [Mono](https://www.mono-project.com/): `mono ZXSpec-C.exe game.bas`.
 
@@ -621,6 +623,7 @@ build-release.bat       runs publish.ps1
 VERSION_HISTORY.md      what changed in each version
 KNOWN_ISSUES.md         known problems and limits
 COMMAND_COVERAGE.md     every BASIC keyword and how it is handled
+FEATURE_LIST.md         every feature, program by program
 ROADMAP.md              ideas for later versions
 TEST_PLAN.md            what still has to be tested by hand
 docs/MACHINE-CODE.md    what happens to existing machine code
@@ -629,7 +632,7 @@ docs/TRACEABILITY.md    each feature, where it is and how it was checked
 
 ## Version history and known issues
 
-What changed in each version is in [VERSION_HISTORY.md](VERSION_HISTORY.md). Known problems and limits are in [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Ideas for later are in [ROADMAP.md](ROADMAP.md).
+Every feature is in [FEATURE_LIST.md](FEATURE_LIST.md). What changed in each version is in [VERSION_HISTORY.md](VERSION_HISTORY.md). Known problems and limits are in [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Ideas for later are in [ROADMAP.md](ROADMAP.md).
 
 ## Acknowledgements and trademarks
 

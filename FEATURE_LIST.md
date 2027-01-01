@@ -1,6 +1,6 @@
 # Feature list
 
-Every feature of version 0.9.4, program by program. The [README](README.md) explains how to use them, and ideas for later versions are in [ROADMAP.md](ROADMAP.md).
+Every feature of version 0.9.7, program by program. The [README](README.md) explains how to use them, and ideas for later versions are in [ROADMAP.md](ROADMAP.md).
 
 - [Compiler for Windows (ZXSpec-C-win)](#compiler-for-windows-zxspec-c-win)
 - [Compiler command line (ZXSpec-C)](#compiler-command-line-zxspec-c)
@@ -236,7 +236,8 @@ It opens the same files as the Windows decompiler, and writes its results to a f
 - **New BASIC:** adds a BASIC program and opens it for editing.
 - **Inspect:** opens a file in the [inspector](#inspector).
 - **Run:** starts the archive in your emulator.
-- **Up, Down and Delete:** change the order and remove files.
+- **Up, Down and Delete:** change the order and remove files. The Delete key works too.
+- **Right-click menu:** inspect, copy, extract, move or delete the files you clicked.
 - **Merge:** joins archives together.
 - **Split:** writes each file to its own tape.
 - **Insert loader:** writes a BASIC loader for the `CODE` blocks, with your choice of colours.

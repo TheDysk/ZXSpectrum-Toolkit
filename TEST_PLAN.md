@@ -26,13 +26,13 @@ So far the programs have only been run under Wine on Linux.
 - [ ] Each starts on a PC with nothing extra installed.
 - [ ] Windows SmartScreen or antivirus warnings, if any, are noted.
 - [ ] Text and buttons are sharp and not cut off at 100%, 150% and 200% display scaling.
-- [ ] Files can be dragged onto the window.
+- [ ] Files can be dragged from Explorer onto any part of the window, including text boxes.
 - [ ] **About** and the help open and can be read.
 - [ ] The ROM Manager finds your ROM folder and shows "SHA-256 verified". The choice is still there after a restart.
 
 ### Compiler
 
-- [ ] Type a short program. The assembly and any problems update as you type.
+- [ ] Type a short program. The text stays in view, and the assembly and any problems update as you type.
 - [ ] Press F5 with `samples\catch.bas` open. A tape is made next to it.
 - [ ] Press F7. The preview runs at the right speed and takes key presses.
 - [ ] Each setting on both toolbar rows can be changed, and its tooltip shows.
@@ -51,6 +51,7 @@ So far the programs have only been run under Wine on Linux.
 ### Media Toolkit
 
 - [ ] Drag files between the two archive panes, in from Windows Explorer and out to it.
+- [ ] Right-click a file in an archive, and try each item on the menu.
 - [ ] Change a BASIC program in the inspector, save the archive and open it again.
 - [ ] Turn a photo into a screen and save it as a tape.
 - [ ] Play a tape through the PC's sound output.

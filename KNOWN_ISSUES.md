@@ -1,6 +1,6 @@
 # Known issues
 
-Problems and limits in the current version (0.9.4), with ways round them where there are any.
+Problems and limits in the current version (0.9.7), with ways round them where there are any.
 
 ## Reporting a problem
 
@@ -12,12 +12,18 @@ Please open an [issue on GitHub](../../issues) with:
 
 ## Not tested yet
 
+The steps for testing these are in [TEST_PLAN.md](TEST_PLAN.md).
+
 - The programs have been tested under Wine on Linux, but not on a real Windows PC.
 - Output has been tested in the suite's own emulator with real ROMs, but not on a real Spectrum or in other emulators.
 - `.trd`, `.scl` and `.mdr` files have not been tried with the original TR-DOS and Interface 1 ROMs.
 - **Run in emulator** has not been tried with a real emulator.
 - Source for pasmo and sjasmplus was assembled with those programs and gave the same bytes. The z88dk version was not tried with z88dk itself.
 - Tape recordings have been tested with made-up noise, but not with a real cassette.
+
+## All the Windows programs
+
+- Windows doesn't let you drag files from Explorer onto a program that is running as administrator. Start the programs normally, or use **Open**.
 
 ## Compiler
 

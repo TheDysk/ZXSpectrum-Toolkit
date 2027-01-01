@@ -75,7 +75,7 @@ try {
             Write-Host "Publishing $a"
             Invoke-Dotnet publish (Join-Path $root "src/$a/$a.csproj") -c Release -o $Output --nologo -v quiet '-p:DebugType=none' '-p:DebugSymbols=false'
         }
-        foreach ($d in 'README.md', 'LICENSE.txt', 'VERSION_HISTORY.md', 'KNOWN_ISSUES.md', 'COMMAND_COVERAGE.md', 'ROADMAP.md') { Copy-Item (Join-Path $root $d) $Output }
+        foreach ($d in 'README.md', 'LICENSE.txt', 'VERSION_HISTORY.md', 'KNOWN_ISSUES.md', 'COMMAND_COVERAGE.md', 'FEATURE_LIST.md', 'ROADMAP.md', 'TEST_PLAN.md') { Copy-Item (Join-Path $root $d) $Output }
         New-Item (Join-Path $Output 'samples') -ItemType Directory | Out-Null
         Copy-Item (Join-Path $root 'samples/*.bas') (Join-Path $Output 'samples')
         New-Item (Join-Path $Output 'samples/machine-code'), (Join-Path $Output 'docs') -ItemType Directory | Out-Null

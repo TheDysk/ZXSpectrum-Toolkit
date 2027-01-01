@@ -54,8 +54,10 @@ Set once, in `Directory.Build.props`. The programs read it from there. `README.m
 
 ## Documentation
 - `README.md` is the user guide. It has one section for each Windows program, which comes first. The command-line programs are described in their own section at the end of the Windows program they belong to. Keep new text in that order.
-- What happens to existing machine code goes in `docs/MACHINE-CODE.md`, with a short version in the README. Limits go in `KNOWN_ISSUES.md`. Differences from Spectrum BASIC go in `COMMAND_COVERAGE.md`, ideas in `ROADMAP.md`, and where each feature is and how it was checked in `docs/TRACEABILITY.md`.
+- What happens to existing machine code goes in `docs/MACHINE-CODE.md`, with a short version in the README. Limits go in `KNOWN_ISSUES.md`. Differences from Spectrum BASIC go in `COMMAND_COVERAGE.md`, every feature in one line in `FEATURE_LIST.md`, ideas in `ROADMAP.md`, checks that have to be made by hand in `TEST_PLAN.md`, and where each feature is and how it was checked in `docs/TRACEABILITY.md`.
 - Each Windows program has its own help text (`HelpText` in its view model). Update it with the README.
+- `CodeEditor` must not ask its text box where lines are while it draws (`LineCount`, `GetRectFromCharacterIndex`). During a layout the box has no answer, and the text vanishes while typing.
+- Use `UiHelper.AcceptFiles` for dropped files. A plain `Drop` handler never sees a file that lands on a text box.
 - Settings that change the compiled program belong on the compiler's toolbar. Its Build menu is for actions only.
 - Every command-line option has a row in the README saying where it is in the Windows program.
 
