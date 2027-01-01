@@ -16,7 +16,7 @@
         </Grid>
       </TabItem>
       <TabItem Header="Screen studio">
-        <Grid Margin="10" DataContext="{Binding Screen}" AllowDrop="True" Drop="OnScreenDrop" Background="Transparent"><Grid.ColumnDefinitions><ColumnDefinition Width="300" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+        <Grid Margin="10" DataContext="{Binding Screen}" x:Name="ScreenTab" Background="Transparent"><Grid.ColumnDefinitions><ColumnDefinition Width="300" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
           <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,12,0">
             <StackPanel Margin="0,0,6,0">
               <Button Content="Open picture or .SCR..." Style="{StaticResource Primary}" Command="{Binding OpenCommand}" Margin="0,0,0,12" />
@@ -39,7 +39,7 @@
         </Grid>
       </TabItem>
       <TabItem Header="Snapshots">
-        <DockPanel Margin="10" DataContext="{Binding Snapshot}" AllowDrop="True" Drop="OnSnapDrop" Background="Transparent">
+        <DockPanel Margin="10" DataContext="{Binding Snapshot}" x:Name="SnapTab" Background="Transparent">
           <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8"><Button Content="Open..." Style="{StaticResource Primary}" Command="{Binding OpenCommand}" /><Button Content="Inspect..." Command="{Binding InspectCommand}" ToolTip="System variables, memory map, BASIC, code, graphics and drawing" /><Button Content="Run" Command="{Binding RunCommand}" ToolTip="Run a copy in your emulator" /><Button Content="Save as..." Command="{Binding SaveCommand}" /><Button Content="Save as loading tape..." Command="{Binding TapeCommand}" /><Button Content="Save screen..." Command="{Binding ScreenCommand}" /><Button Content="Save input log..." Command="{Binding LogCommand}" ToolTip="RZX recordings only" /><TextBlock Text="{Binding Title}" VerticalAlignment="Center" FontWeight="SemiBold" Margin="10,0" /><TextBlock Text="{Binding Rzx}" VerticalAlignment="Center" /></WrapPanel>
           <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="230" /><ColumnDefinition Width="300" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <DockPanel Margin="0,0,10,0"><TextBlock DockPanel.Dock="Top" Text="Z80 registers (hex)" FontWeight="SemiBold" Margin="0,0,0,4" />
@@ -54,7 +54,7 @@
         </DockPanel>
       </TabItem>
       <TabItem Header="Trainers">
-        <DockPanel Margin="10" DataContext="{Binding Trainer}" AllowDrop="True" Drop="OnTrainerDrop" Background="Transparent">
+        <DockPanel Margin="10" DataContext="{Binding Trainer}" x:Name="TrainerTab" Background="Transparent">
           <Grid DockPanel.Dock="Top" Margin="0,0,0,10"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions><Button Content="Open game..." Command="{Binding OpenGameCommand}" Margin="0,0,10,6" /><TextBlock Grid.Column="1" Text="{Binding Game}" VerticalAlignment="Center" FontWeight="SemiBold" /><Button Grid.Row="1" Content="Open .POK file..." Command="{Binding OpenPokCommand}" Margin="0,0,10,6" /><TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding PokName}" VerticalAlignment="Center" FontWeight="SemiBold" /><TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Note}" Style="{StaticResource Hint}" /></Grid>
           <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0"><Button Content="Save patched game..." Style="{StaticResource Primary}" Command="{Binding ApplyCommand}" /><Button Content="Save .POK file..." Command="{Binding SavePokCommand}" /></WrapPanel>
           <GroupBox DockPanel.Dock="Bottom" Header="Add your own POKE" Margin="0,10,0,0"><WrapPanel><TextBlock Style="{StaticResource Field}" Text="Cheat name" /><TextBox Text="{Binding NewName}" Width="180" Margin="0,0,10,0" AutomationProperties.Name="Cheat name" /><TextBlock Style="{StaticResource Field}" Text="Address" /><TextBox Text="{Binding NewAddress}" Width="70" Margin="0,0,10,0" AutomationProperties.Name="Address" /><TextBlock Style="{StaticResource Field}" Text="Value" /><TextBox Text="{Binding NewValue}" Width="50" Margin="0,0,10,0" AutomationProperties.Name="Value" /><Button Content="Add" Command="{Binding AddCommand}" /></WrapPanel></GroupBox>
@@ -62,7 +62,7 @@
         </DockPanel>
       </TabItem>
       <TabItem Header="Tape deck">
-        <DockPanel Margin="10" DataContext="{Binding Deck}" AllowDrop="True" Drop="OnDeckDrop" Background="Transparent">
+        <DockPanel Margin="10" DataContext="{Binding Deck}" x:Name="DeckTab" Background="Transparent">
           <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8"><Button Content="Open tape or recording..." Style="{StaticResource Primary}" Command="{Binding OpenCommand}" /><Button Content="Play all" Command="{Binding PlayCommand}" /><Button Content="Play from selected" Command="{Binding PlayFromCommand}" /><Button Content="Stop" Command="{Binding StopCommand}" Margin="0,0,14,0" /><TextBlock Style="{StaticResource Field}" Text="Speed" /><ComboBox ItemsSource="{Binding Speeds}" SelectedItem="{Binding Speed}" ItemStringFormat="{}{0}x" Width="56" AutomationProperties.Name="Speed" /><Button Content="Export audio..." Command="{Binding ExportCommand}" /><Button Content="Save as tape..." Command="{Binding SaveTapeCommand}" /><Button Content="Reading options..." Command="{Binding AudioCommand}" ToolTip="For recordings that do not read cleanly" /><TextBlock Text="{Binding Clock}" VerticalAlignment="Center" FontWeight="SemiBold" /></WrapPanel>
           <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" FontWeight="SemiBold" /><TextBlock DockPanel.Dock="Top" Text="{Binding Advice}" Style="{StaticResource Hint}" Margin="0,0,0,2" /><TextBlock DockPanel.Dock="Top" Text="{Binding ReadNote}" Style="{StaticResource Hint}" Margin="0,0,0,6" /><ProgressBar DockPanel.Dock="Top" Height="6" Minimum="0" Maximum="{Binding Length}" Value="{Binding Position, Mode=OneWay}" Margin="0,0,0,8" />
           <Grid><Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="6" /><RowDefinition Height="230" /></Grid.RowDefinitions>
@@ -72,7 +72,7 @@
         </DockPanel>
       </TabItem>
       <TabItem Header="Batch convert">
-        <DockPanel Margin="10" DataContext="{Binding Batch}" AllowDrop="True" Drop="OnBatchDrop" Background="Transparent">
+        <DockPanel Margin="10" DataContext="{Binding Batch}" x:Name="BatchTab" Background="Transparent">
           <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8"><TextBlock Text="1" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Accent}" Margin="0,0,8,0" /><Button Content="Add folder..." Command="{Binding FolderCommand}" /><Button Content="Add files..." Command="{Binding FilesCommand}" /><CheckBox Content="Include subfolders" IsChecked="{Binding Recurse}" /><Button Content="Clear" Command="{Binding ClearCommand}" /></WrapPanel>
           <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8"><TextBlock Text="2" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Accent}" Margin="0,0,8,0" /><TextBlock Style="{StaticResource Field}" Text="Convert to" /><ComboBox ItemsSource="{Binding Targets}" SelectedItem="{Binding Target}" Width="70" AutomationProperties.Name="Convert to" /><TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="scr and png extract loading screens, bas extracts BASIC listings" /></WrapPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8"><TextBlock Text="3" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Accent}" Margin="0,0,8,0" /><TextBlock Style="{StaticResource Field}" Text="Save in" /><Button DockPanel.Dock="Right" Content="Choose..." Command="{Binding OutputCommand}" Margin="6,0,0,0" /><TextBox Text="{Binding Output, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Output folder" /></DockPanel>
