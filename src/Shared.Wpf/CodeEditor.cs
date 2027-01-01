@@ -28,13 +28,27 @@ public sealed class CodeEditor : Border
     int LineCount => Starts.Length; int LineStart(int line) => Starts[line]; int LineAt(int position) { int i = Array.BinarySearch(Starts, position); return i < 0 ? ~i - 1 : i; }
     string LineText(int line) { var s = Starts; int a = s[line], b = line + 1 < s.Length ? s[line + 1] : _for.Length; return _for.Substring(a, b - a).TrimEnd('\r', '\n'); }
 
+    // Where the text box puts its first line, and how far apart its lines are. They are measured once a layout is complete and then remembered,
+    // because a text box can't say where anything is while it is being laid out, which is just when a change has to be drawn.
+    double _top = 2, _left = 4, _height; bool _measuring; double LineHeight => _height > 0 ? _height : Box.FontFamily.LineSpacing * Box.FontSize;
+    void Measure()
+    {
+        if (_measuring || !Box.IsLoaded || !Box.IsVisible || !Box.IsMeasureValid || !Box.IsArrangeValid) return; _measuring = true;
+        try
+        {
+            var r = Box.GetRectFromCharacterIndex(0); if (r.IsEmpty || r.Height <= 0) return; double h = r.Height; if (LineCount > 1) { var n = Box.GetRectFromCharacterIndex(LineStart(1)); if (!n.IsEmpty && n.Top > r.Top) h = n.Top - r.Top; }
+            double top = r.Top + Box.VerticalOffset, left = r.Left + Box.HorizontalOffset; if (Math.Abs(top - _top) + Math.Abs(left - _left) + Math.Abs(h - _height) < .01) return; _top = top; _left = left; _height = h; _layer.InvalidateVisual();
+        }
+        finally { _measuring = false; }
+    }
+
     public CodeEditor()
     {
         BorderBrush = UiHelper.Brush("#D5D8DE"); BorderThickness = new Thickness(1); Background = Brushes.White; SnapsToDevicePixels = true; Focusable = false;
         Box = new TextBox { AcceptsReturn = true, AcceptsTab = true, TextWrapping = TextWrapping.NoWrap, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new FontFamily("Consolas, Courier New"), FontSize = 14, Background = Brushes.Transparent, Foreground = Brushes.Transparent, CaretBrush = Brushes.Black, BorderThickness = new Thickness(0), Margin = new Thickness(Gutter, 0, 0, 0), Padding = new Thickness(2), VerticalContentAlignment = VerticalAlignment.Top, SelectionBrush = UiHelper.Brush("#3B82D6"), SelectionOpacity = .35, UndoLimit = 500 }; System.Windows.Automation.AutomationProperties.SetName(Box, "Source editor");
         _layer = new Layer(this) { IsHitTestVisible = false, ClipToBounds = true }; var g = new Grid(); g.Children.Add(_layer); g.Children.Add(Box); Child = g;
         Box.TextChanged += (_, _) => { if (Text != Box.Text) SetCurrentValue(TextProperty, Box.Text); _layer.InvalidateVisual(); }; Box.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, _) => _layer.InvalidateVisual())); Box.SizeChanged += (_, _) => _layer.InvalidateVisual(); int last = -1; Box.SelectionChanged += (_, _) => { int l = LineAt(Box.CaretIndex) + 1; if (l != last) { last = l; _layer.InvalidateVisual(); CaretLineChanged?.Invoke(l); } };
-        Box.PreviewKeyDown += (_, e) => { if (e.Key == Key.Return && !IsReadOnly && !IsAsm && Keyboard.Modifiers == ModifierKeys.None) AutoNumber(e); }; Loaded += (_, _) => _layer.InvalidateVisual();
+        Box.PreviewKeyDown += (_, e) => { if (e.Key == Key.Return && !IsReadOnly && !IsAsm && Keyboard.Modifiers == ModifierKeys.None) AutoNumber(e); }; Loaded += (_, _) => _layer.InvalidateVisual(); Box.LayoutUpdated += (_, _) => Measure();
     }
     /// <summary>Pressing Enter at the end of a numbered line starts the next one ten higher.</summary>
     void AutoNumber(KeyEventArgs e)
@@ -49,15 +63,23 @@ public sealed class CodeEditor : Border
     sealed class Layer : FrameworkElement
     {
         readonly CodeEditor _e; static readonly Brush GutterBg = UiHelper.Brush("#F4F5F7"), GutterFg = UiHelper.Brush("#7A7F87"), Now = UiHelper.Brush("#EEF4FC"), Mark = UiHelper.Brush("#B3261E"), MarkBg = UiHelper.Brush("#FBE9E7"), Ink = UiHelper.Brush("#1B1D22"); public Layer(CodeEditor e) => _e = e;
+        // Laying out a line of text is slow, so the finished drawing of each line is kept from one redraw to the next.
+        readonly Dictionary<(string Text, int Kind), (Drawing Art, double Width)> _done = new(); double _dpi;
+        (Drawing Art, double Width) Line(string text, int kind, double dpi, Func<FormattedText> make)
+        {
+            if (dpi != _dpi || _done.Count > 2000) { _done.Clear(); _dpi = dpi; } if (_done.TryGetValue((text, kind), out var d)) return d;
+            var f = make(); var g = new DrawingGroup(); using (var dc = g.Open()) dc.DrawText(f, new Point()); g.Freeze(); return _done[(text, kind)] = (g, f.Width);
+        }
+        static void Put(DrawingContext dc, Drawing art, double x, double y) { dc.PushTransform(new TranslateTransform(x, y)); dc.DrawDrawing(art); dc.Pop(); }
         protected override void OnRender(DrawingContext dc)
         {
-            var b = _e.Box; dc.DrawRectangle(GutterBg, null, new Rect(0, 0, Gutter, ActualHeight)); if (!b.IsLoaded || b.LineCount <= 0 || b.LineCount != _e.LineCount) return; int first = b.GetFirstVisibleLineIndex(), last = b.GetLastVisibleLineIndex(); if (first < 0) return; double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip; var face = new Typeface(b.FontFamily, b.FontStyle, b.FontWeight, b.FontStretch); int caret = _e.LineAt(b.CaretIndex); bool asm = false; if (!_e.IsAsm) for (int i = 0; i < first; i++) asm = InAsm(_e.LineText(i), asm);
+            var b = _e.Box; dc.DrawRectangle(GutterBg, null, new Rect(0, 0, Gutter, ActualHeight)); if (!b.IsLoaded) return; double h = _e.LineHeight, top = _e._top - b.VerticalOffset, left = _e._left - b.HorizontalOffset; int first = Math.Max(0, (int)Math.Floor(-top / h)), last = Math.Min(_e.LineCount - 1, (int)Math.Floor((ActualHeight - top) / h)); double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip; var face = new Typeface(b.FontFamily, b.FontStyle, b.FontWeight, b.FontStretch); int caret = _e.LineAt(b.CaretIndex); bool asm = false; if (!_e.IsAsm) for (int i = 0; i < first && i < _e.LineCount; i++) asm = InAsm(_e.LineText(i), asm);
             var clip = new RectangleGeometry(new Rect(Gutter, 0, Math.Max(0, ActualWidth - Gutter), ActualHeight));
-            for (int i = first; i <= last && i < _e.LineCount; i++)
+            for (int i = first; i <= last; i++)
             {
-                int s = _e.LineStart(i); var r = b.GetRectFromCharacterIndex(s); if (r.IsEmpty) continue; double y = r.Top, h = r.Height; bool bad = _e.MarkedLines?.Contains(i + 1) == true; if (bad) dc.DrawRectangle(MarkBg, null, new Rect(Gutter, y, Math.Max(0, ActualWidth - Gutter), h)); else if (i == caret) dc.DrawRectangle(Now, null, new Rect(Gutter, y, Math.Max(0, ActualWidth - Gutter), h));
-                var no = new FormattedText((i + 1).ToString(), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, 12, bad ? Mark : GutterFg, dpi); dc.DrawText(no, new Point(Gutter - 8 - no.Width, y + 1)); if (bad) dc.DrawEllipse(Mark, null, new Point(8, y + h / 2), 3.5, 3.5);
-                var t = _e.LineText(i); bool now = asm; if (!_e.IsAsm) { asm = InAsm(t, asm); if (!asm) now = false; } if (t.Length == 0) continue; var f = new FormattedText(t.Replace("\t", "    "), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, b.FontSize, Ink, dpi); if (!t.Contains('\t')) foreach (var sp in _e.IsAsm ? SyntaxHighlighter.Asm(t) : SyntaxHighlighter.Basic(t, now)) if (sp.Length > 0 && Colours.TryGetValue(sp.Kind, out var c)) f.SetForegroundBrush(c, sp.Start, Math.Min(sp.Length, t.Length - sp.Start)); dc.PushClip(clip); dc.DrawText(f, new Point(Gutter + r.Left, y)); dc.Pop();
+                double y = top + i * h; bool bad = _e.MarkedLines?.Contains(i + 1) == true; if (bad) dc.DrawRectangle(MarkBg, null, new Rect(Gutter, y, Math.Max(0, ActualWidth - Gutter), h)); else if (i == caret) dc.DrawRectangle(Now, null, new Rect(Gutter, y, Math.Max(0, ActualWidth - Gutter), h));
+                var label = (i + 1).ToString(); var no = Line(label, bad ? 3 : 2, dpi, () => new FormattedText(label, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, 12, bad ? Mark : GutterFg, dpi)); Put(dc, no.Art, Gutter - 8 - no.Width, y + 1); if (bad) dc.DrawEllipse(Mark, null, new Point(8, y + h / 2), 3.5, 3.5);
+                var t = _e.LineText(i); bool now = asm; if (!_e.IsAsm) { asm = InAsm(t, asm); if (!asm) now = false; } if (t.Length == 0) continue; var f = Line(t, now ? 1 : 0, dpi, () => { var x = new FormattedText(t.Replace("\t", "    "), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, b.FontSize, Ink, dpi); if (!t.Contains('\t')) foreach (var sp in _e.IsAsm ? SyntaxHighlighter.Asm(t) : SyntaxHighlighter.Basic(t, now)) if (sp.Length > 0 && Colours.TryGetValue(sp.Kind, out var c)) x.SetForegroundBrush(c, sp.Start, Math.Min(sp.Length, t.Length - sp.Start)); return x; }); dc.PushClip(clip); Put(dc, f.Art, Gutter + left, y); dc.Pop();
             }
         }
         static bool InAsm(string l, bool now) { var t = l.Trim().TrimStart("0123456789".ToCharArray()).Trim(); return t.Equals("ASM", StringComparison.OrdinalIgnoreCase) || now && !t.Equals("END ASM", StringComparison.OrdinalIgnoreCase); }

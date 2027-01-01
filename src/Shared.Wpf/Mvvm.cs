@@ -31,6 +31,14 @@ public static class UiHelper
 {
     /// <summary>Problems caused by a file or a setting, which are shown as a message instead of crashing.</summary>
     public static bool IsUserError(Exception e) => e is MediaFormatException or IOException or UnauthorizedAccessException or FormatException or ArgumentException or NotSupportedException or InvalidOperationException or System.ComponentModel.Win32Exception or OverflowException;
+    /// <summary>Lets files be dropped anywhere on an element. The Preview events are needed because text boxes take the ordinary ones and refuse files.
+    /// The files are opened after the drop has ended, so that a question or an error doesn't freeze the window they came from.</summary>
+    public static void AcceptFiles(UIElement target, Action<string[]> open)
+    {
+        void Over(object s, DragEventArgs e) { if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return; e.Effects = DragDropEffects.Copy; e.Handled = true; }
+        target.AllowDrop = true; target.PreviewDragEnter += Over; target.PreviewDragOver += Over;
+        target.PreviewDrop += (_, e) => { if (e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } files) return; e.Effects = DragDropEffects.Copy; e.Handled = true; target.Dispatcher.BeginInvoke(new Action(() => { Window.GetWindow(target)?.Activate(); try { open(files); } catch (Exception x) when (IsUserError(x)) { Error(x.Message); } })); };
+    }
     public static string AppName = "ZX Spectrum Suite";
     public static void Error(string m) => MessageBox.Show(Application.Current?.MainWindow!, m, AppName, MessageBoxButton.OK, MessageBoxImage.Warning);
     public static bool Ask(string m) => MessageBox.Show(Application.Current?.MainWindow!, m, AppName, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
